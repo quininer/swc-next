@@ -97,35 +97,13 @@ function readVariableDeclarator(ast, id, walker, plan, kind) {
     row = ast.row(id); payload = ast._payloadAt(id, row); view = row === -1 ? ast._view : ast._arena.view;
   }
   {
-    const start = view.getUint32(payload + 4, true);
-    const extra = start + 0;
-    const limit = start < ast._extraCount ? ast._extraCount : ast.extraDataCount;
-    if (extra + 1 > limit) { throw new RangeError("AST extra-data reference out of bounds"); }
-    const extraView = extra < ast._extraCount ? ast._view : ast._arena.view;
-    const offset = extra < ast._extraCount ? ast._extra + extra * 4 : ast._arena.extraAddress(extra);
-    const child = ast.childAt(id, offset, true, extraView);
-    if (child !== 0xffffffff && walker.visitScalarId(child, id, Field.typeAnnotation)) { return true; }
-  }
-  if (ast._editVersion !== version) {
-    version = ast._editVersion;
-    const liveKind = ast._kindAt(id);
-    if (liveKind !== kind) { return walker.visitRemaining(id, liveKind, plan, 2); }
-    row = ast.row(id); payload = ast._payloadAt(id, row); view = row === -1 ? ast._view : ast._arena.view;
-  }
-  {
-    const start = view.getUint32(payload + 4, true);
-    const extra = start + 1;
-    const limit = start < ast._extraCount ? ast._extraCount : ast.extraDataCount;
-    if (extra + 1 > limit) { throw new RangeError("AST extra-data reference out of bounds"); }
-    const extraView = extra < ast._extraCount ? ast._view : ast._arena.view;
-    const offset = extra < ast._extraCount ? ast._extra + extra * 4 : ast._arena.extraAddress(extra);
-    const child = ast.childAt(id, offset, true, extraView);
+    const child = ast.childAt(id, payload + 4, true, view);
     if (child !== 0xffffffff && walker.visitScalarId(child, id, Field.init)) { return true; }
   }
   if (ast._editVersion !== version) {
     version = ast._editVersion;
     const liveKind = ast._kindAt(id);
-    if (liveKind !== kind) { return walker.visitRemaining(id, liveKind, plan, 3); }
+    if (liveKind !== kind) { return walker.visitRemaining(id, liveKind, plan, 2); }
     row = ast.row(id); payload = ast._payloadAt(id, row); view = row === -1 ? ast._view : ast._arena.view;
   }
   return false;

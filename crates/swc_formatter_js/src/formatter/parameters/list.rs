@@ -128,7 +128,7 @@ impl<'ast, 'source> Formatter<'ast, 'source> {
                     FormalParameterPatternData::ObjectPattern(_)
                     | FormalParameterPatternData::ArrayPattern(_) => SignatureParameterHug::Pattern,
                     FormalParameterPatternData::BindingIdentifier(_) if initializer.is_none() => {
-                        let annotation = node.type_annotation(ast)?;
+                        let annotation = node.pattern(ast).type_annotation(ast)?;
                         let type_node = annotation.type_annotation(ast);
                         if !self.parameter_has_object_type(type_node)
                             || self.source_has_comment_in_range(Span::new(

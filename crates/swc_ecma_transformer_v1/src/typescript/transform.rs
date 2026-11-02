@@ -138,7 +138,6 @@ impl<'a, 'ast> Transform<'a, 'ast> {
                     DUMMY_SP,
                     BindingPattern::BindingIdentifier(binding),
                     None,
-                    None,
                     false,
                 )
             })
@@ -311,9 +310,10 @@ impl<'a, 'ast> Transform<'a, 'ast> {
                 for slot in variable.declarators(self.ast).iter() {
                     let declarator = self.ast.get_node_in_sub_range(slot);
                     let old = mem::replace(&mut self.rewrite, exported);
-                    declarator.set_type_annotation(self.ast, None);
+                    let pattern = declarator.id(self.ast);
+                    pattern.set_type_annotation(self.ast, None);
                     declarator.set_definite(self.ast, false);
-                    if let Some(pattern) = declarator.id(self.ast).visit_mut_with(self) {
+                    if let Some(pattern) = pattern.visit_mut_with(self) {
                         declarator.set_id(self.ast, pattern);
                     }
                     self.rewrite = old;
@@ -569,7 +569,8 @@ impl<'ast> VisitMut<'ast> for Transform<'_, 'ast> {
         &mut self,
         parameter: FormalParameter,
     ) -> Option<FormalParameter> {
-        parameter.set_type_annotation(self.ast, None);
+        let pattern = parameter.pattern(self.ast);
+        pattern.set_type_annotation(self.ast, None);
         parameter.set_optional(self.ast, false);
         parameter.visit_mut_children_with(self)
     }
@@ -583,7 +584,9 @@ impl<'ast> VisitMut<'ast> for Transform<'_, 'ast> {
     }
     /// Next AST adapter for SWC: <https://github.com/swc-project/swc/blob/75848acc40ea51b8409ac57b97f2d7fbbc2a3bdd/crates/swc_ecma_transforms_typescript/src/transform.rs#L110>.
     fn visit_mut_catch_clause(&mut self, catch: CatchClause) -> Option<CatchClause> {
-        catch.set_type_annotation(self.ast, None);
+        if let Some(param) = catch.param(self.ast) {
+            param.set_type_annotation(self.ast, None);
+        }
         catch.visit_mut_children_with(self)
     }
     /// Next AST adapter for SWC: <https://github.com/swc-project/swc/blob/75848acc40ea51b8409ac57b97f2d7fbbc2a3bdd/crates/swc_ecma_transforms_typescript/src/transform.rs#L429>.
@@ -591,10 +594,11 @@ impl<'ast> VisitMut<'ast> for Transform<'_, 'ast> {
         &mut self,
         declarator: VariableDeclarator,
     ) -> Option<VariableDeclarator> {
-        declarator.set_type_annotation(self.ast, None);
+        let pattern = declarator.id(self.ast);
+        pattern.set_type_annotation(self.ast, None);
         declarator.set_definite(self.ast, false);
         let old = mem::replace(&mut self.rewrite, false);
-        if let Some(pattern) = declarator.id(self.ast).visit_mut_with(self) {
+        if let Some(pattern) = pattern.visit_mut_with(self) {
             declarator.set_id(self.ast, pattern);
         }
         self.rewrite = old;

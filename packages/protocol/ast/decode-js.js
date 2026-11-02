@@ -325,8 +325,9 @@ export const decodeJs = (/* @swc-next-pife-start */ function decodeJs(buffer, so
         break;
       }
       case 13: {
+        extraId = _i32[(payload + 4) >> 2];
         result = { type: "Identifier", start, end,
-          name: _i32[(payload + 0) >> 2] < sourceLength ? source.slice(start, end) : str(_i32[(payload + 0) >> 2], _i32[(payload + 0 + 4) >> 2]),
+          name: _i32[(extra + (extraId + 0) * 4) >> 2] < sourceLength ? source.slice(start, end) : str(_i32[(extra + (extraId + 0) * 4) >> 2], _i32[(extra + (extraId + 0) * 4 + 4) >> 2]),
         };
         break;
       }
@@ -343,9 +344,10 @@ export const decodeJs = (/* @swc-next-pife-start */ function decodeJs(buffer, so
         break;
       }
       case 16: {
+        extraId = _i32[(payload + 4) >> 2];
         result = { type: "AssignmentPattern", start, end,
           left: node(_i32[(payload + 0) >> 2]),
-          right: node(_i32[(payload + 4) >> 2]),
+          right: node(_i32[(extra + (extraId + 0) * 4) >> 2]),
         };
         break;
       }
@@ -441,9 +443,8 @@ export const decodeJs = (/* @swc-next-pife-start */ function decodeJs(buffer, so
         break;
       }
       case 28: {
-        extraId = _i32[(payload + 4) >> 2];
         const f_id = node(_i32[(payload + 0) >> 2]);
-        const f_init = optionalNode(_i32[(extra + (extraId + 1) * 4) >> 2]);
+        const f_init = optionalNode(_i32[(payload + 4) >> 2]);
         result = { type: "VariableDeclarator", start, end, id: f_id, init: f_init };
         break;
       }
@@ -511,9 +512,8 @@ export const decodeJs = (/* @swc-next-pife-start */ function decodeJs(buffer, so
         break;
       }
       case 36: {
-        extraId = _i32[(payload + 4) >> 2];
         const f_param = optionalNode(_i32[(payload + 0) >> 2]);
-        const f_body = node(_i32[(extra + (extraId + 1) * 4) >> 2]);
+        const f_body = node(_i32[(payload + 4) >> 2]);
         result = { type: "CatchClause", start, end, param: f_param, body: f_body };
         break;
       }
@@ -710,7 +710,7 @@ export const decodeJs = (/* @swc-next-pife-start */ function decodeJs(buffer, so
       case 59: {
         extraId = _i32[(payload + 4) >> 2];
         const f_pattern = node(_i32[(payload + 0) >> 2]);
-        const f_initializer = optionalNode(_i32[(extra + (extraId + 3) * 4) >> 2]);
+        const f_initializer = optionalNode(_i32[(extra + (extraId + 2) * 4) >> 2]);
         const left = f_pattern;
         if (f_initializer === null) {
           result = left;

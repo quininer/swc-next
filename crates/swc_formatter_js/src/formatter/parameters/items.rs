@@ -162,7 +162,7 @@ impl<'ast, 'source> Formatter<'ast, 'source> {
         let (annotation, optional) = match node {
             CallableParameter::This(this) => (this.type_annotation(ast), false),
             CallableParameter::Formal(parameter) => {
-                (parameter.type_annotation(ast), parameter.optional(ast))
+                (parameter.pattern(ast).type_annotation(ast), parameter.optional(ast))
             }
             CallableParameter::Rest(rest) => (rest.type_annotation(ast), false),
         };
@@ -627,7 +627,7 @@ impl<'ast, 'source> Formatter<'ast, 'source> {
                 self.prepare_typed_formal_parameter(
                     node,
                     mode,
-                    node.type_annotation(ast),
+                    node.pattern(ast).type_annotation(ast),
                     node.optional(ast),
                 )?,
                 node.pattern(ast).span(ast).start,
@@ -721,7 +721,7 @@ impl<'ast, 'source> Formatter<'ast, 'source> {
             return Ok(None);
         }
         if self.ast.is_ts() {
-            let annotation = parameter.type_annotation(self.ast);
+            let annotation = parameter.pattern(self.ast).type_annotation(self.ast);
             let optional = parameter.optional(self.ast);
             if annotation.is_some() || optional {
                 let prepared =

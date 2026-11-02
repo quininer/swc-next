@@ -172,6 +172,7 @@ fn copied_declarator_terminal(declarator: VariableDeclarator, ast: &Ast<'_>) -> 
         return crate::formatter::expressions::raw_tail::raw_expression_terminal(initializer, ast);
     }
     declarator
+        .id(ast)
         .type_annotation(ast)
         .map_or(RawTypeTerminal::Closed, |annotation| {
             crate::formatter::types::raw_type_terminal(annotation.type_annotation(ast), ast)

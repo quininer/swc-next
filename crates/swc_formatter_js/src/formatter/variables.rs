@@ -328,7 +328,7 @@ impl<'ast, 'source> Formatter<'ast, 'source> {
                 punctuation_tail: None,
             });
         }
-        let annotation = declarator.type_annotation(ast);
+        let annotation = declarator.id(ast).type_annotation(ast);
         if annotation.is_some() || declarator.definite(ast) {
             return self.format_typed_variable_declarator(
                 prepared,

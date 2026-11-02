@@ -60,7 +60,7 @@ impl<'ast, 'source> Formatter<'ast, 'source> {
         let parameter = property.parameter(self.ast);
         self.prepare_parameter_item(
             CallableParameter::Formal(parameter),
-            parameter.type_annotation(self.ast),
+            parameter.pattern(self.ast).type_annotation(self.ast),
             parameter.optional(self.ast),
             ParameterConsumer::ConstructorProperty(property),
         )

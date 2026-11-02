@@ -127,7 +127,7 @@ fn variable_lookahead(
     while let Some(binding) = items.next() {
         // A speculative type parameter accepts a constraint or a default after
         // its name. The annotation colon and definite marker end that grammar.
-        if binding.type_annotation(ast).is_some()
+        if binding.id(ast).type_annotation(ast).is_some()
             || binding.definite(ast)
             || !matches!(
                 ast.binding_pattern_data(binding.id(ast)),
