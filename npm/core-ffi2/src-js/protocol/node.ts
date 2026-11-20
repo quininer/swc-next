@@ -1672,6 +1672,9 @@ export class NodeView<T extends Node = Node> {
       case 50:
       case 88:
         return (((ast._flagsAt(this.#id) >> 5) & 1) !== 0) as NodeField<"optional">;
+      case 13:
+      case 18:
+      case 19:
       case 59:
       case 69:
       case 116:

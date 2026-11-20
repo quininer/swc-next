@@ -575,11 +575,13 @@ function encPrivateIdentifier(n) {
 function encBindingIdentifier(n) {
   const v_0 = n.name;
   const v_1 = NULL;
+  const v_2 = 0;
   const extraId = allocExtra(2);
   const index = allocNode(13, n.start, n.end);
   setPayloadU32(index, 4, extraId);
   encStr(v_0, extra, (extraId + 0) * 4);
   setPayloadU32(index, 0, v_1);
+  nodeFlags[index] |= (v_2) & 1;
   return index;
 }
 
@@ -634,12 +636,14 @@ function encArrayPattern(n) {
   const v_0 = _itemsStart;
   const v_1 = _rest == null ? NULL : encBindingRestElement(_rest);
   const v_2 = NULL;
+  const v_3 = 0;
   const extraId = allocExtra(3);
   const index = allocNode(18, n.start, n.end);
   setPayloadU32(index, 4, extraId);
   writeRange(v_0, _itemCount, extra, (extraId + 0) * 4);
   setPayloadU32(index, 0, v_1);
   setExtraU32(extraId + 2, 0, v_2);
+  nodeFlags[index] |= (v_3) & 1;
   return index;
 }
 
@@ -667,12 +671,14 @@ function encObjectPattern(n) {
   const v_0 = _itemsStart;
   const v_1 = _rest == null ? NULL : encBindingRestElement(_rest);
   const v_2 = NULL;
+  const v_3 = 0;
   const extraId = allocExtra(3);
   const index = allocNode(19, n.start, n.end);
   setPayloadU32(index, 4, extraId);
   writeRange(v_0, _itemCount, extra, (extraId + 0) * 4);
   setPayloadU32(index, 0, v_1);
   setExtraU32(extraId + 2, 0, v_2);
+  nodeFlags[index] |= (v_3) & 1;
   return index;
 }
 

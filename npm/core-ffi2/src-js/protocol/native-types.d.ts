@@ -117,6 +117,7 @@ export interface BindingIdentifier extends BaseNode {
   type: "BindingIdentifier";
   name: string;
   typeAnnotation: TsTypeAnnotation | null;
+  optional: boolean;
 }
 
 export interface IdentifierName extends BaseNode {
@@ -147,6 +148,7 @@ export interface ArrayPattern extends BaseNode {
   elements: Array<BindingPattern | null>;
   rest: BindingRestElement | null;
   typeAnnotation: TsTypeAnnotation | null;
+  optional: boolean;
 }
 
 export interface ObjectPattern extends BaseNode {
@@ -154,6 +156,7 @@ export interface ObjectPattern extends BaseNode {
   properties: Array<BindingProperty>;
   rest: BindingRestElement | null;
   typeAnnotation: TsTypeAnnotation | null;
+  optional: boolean;
 }
 
 export interface BindingProperty extends BaseNode {

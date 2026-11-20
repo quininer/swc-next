@@ -171,6 +171,7 @@ pub(super) fn validate_fields(
             input.extra(4usize, 2usize)?;
             input.string(Field::Extra(0usize), false, false)?;
             input.node(Field::Payload(0usize), &[NodeKind::TsTypeAnnotation], true)?;
+            input.boolean(Field::Flags(0u8, 1u8))?;
         }
         NodeKind::IdentifierName => {
             input.string(Field::Payload(0usize), false, false)?;
@@ -290,6 +291,7 @@ pub(super) fn validate_fields(
                 true,
             )?;
             input.node(Field::Extra(2usize), &[NodeKind::TsTypeAnnotation], true)?;
+            input.boolean(Field::Flags(0u8, 1u8))?;
         }
         NodeKind::ObjectPattern => {
             input.extra(4usize, 3usize)?;
@@ -300,6 +302,7 @@ pub(super) fn validate_fields(
                 true,
             )?;
             input.node(Field::Extra(2usize), &[NodeKind::TsTypeAnnotation], true)?;
+            input.boolean(Field::Flags(0u8, 1u8))?;
         }
         NodeKind::BindingProperty => {
             input.node(

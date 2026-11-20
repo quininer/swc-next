@@ -1011,9 +1011,11 @@ impl<'a> Ast<'a> {
         span: Span,
         name: AstUtf8,
         type_annotation: Option<TsTypeAnnotation>,
+        optional: bool,
     ) -> BindingPattern {
         BindingPattern::BindingIdentifier(
-            self.binding_identifier(span, name, type_annotation).into(),
+            self.binding_identifier(span, name, type_annotation, optional)
+                .into(),
         )
     }
     #[inline]
@@ -1118,9 +1120,10 @@ impl<'a> Ast<'a> {
         elements: SubRange<Option<BindingPattern>>,
         rest: Option<BindingRestElement>,
         type_annotation: Option<TsTypeAnnotation>,
+        optional: bool,
     ) -> BindingPattern {
         BindingPattern::ArrayPattern(
-            self.array_pattern(span, elements, rest, type_annotation)
+            self.array_pattern(span, elements, rest, type_annotation, optional)
                 .into(),
         )
     }
@@ -1131,9 +1134,10 @@ impl<'a> Ast<'a> {
         properties: SubRange<BindingProperty>,
         rest: Option<BindingRestElement>,
         type_annotation: Option<TsTypeAnnotation>,
+        optional: bool,
     ) -> BindingPattern {
         BindingPattern::ObjectPattern(
-            self.object_pattern(span, properties, rest, type_annotation)
+            self.object_pattern(span, properties, rest, type_annotation, optional)
                 .into(),
         )
     }
@@ -1214,9 +1218,10 @@ impl<'a> Ast<'a> {
         elements: SubRange<Option<BindingPattern>>,
         rest: Option<BindingRestElement>,
         type_annotation: Option<TsTypeAnnotation>,
+        optional: bool,
     ) -> AssignmentTarget {
         AssignmentTarget::ArrayAssignmentTarget(
-            self.array_pattern(span, elements, rest, type_annotation)
+            self.array_pattern(span, elements, rest, type_annotation, optional)
                 .into(),
         )
     }
@@ -1227,9 +1232,10 @@ impl<'a> Ast<'a> {
         properties: SubRange<BindingProperty>,
         rest: Option<BindingRestElement>,
         type_annotation: Option<TsTypeAnnotation>,
+        optional: bool,
     ) -> AssignmentTarget {
         AssignmentTarget::ObjectAssignmentTarget(
-            self.object_pattern(span, properties, rest, type_annotation)
+            self.object_pattern(span, properties, rest, type_annotation, optional)
                 .into(),
         )
     }
@@ -2900,9 +2906,10 @@ impl<'a> Ast<'a> {
         elements: SubRange<Option<BindingPattern>>,
         rest: Option<BindingRestElement>,
         type_annotation: Option<TsTypeAnnotation>,
+        optional: bool,
     ) -> ForStatementLeft {
         ForStatementLeft::AssignmentTarget(AssignmentTarget::ArrayAssignmentTarget(
-            self.array_pattern(span, elements, rest, type_annotation)
+            self.array_pattern(span, elements, rest, type_annotation, optional)
                 .into(),
         ))
     }
@@ -2913,9 +2920,10 @@ impl<'a> Ast<'a> {
         properties: SubRange<BindingProperty>,
         rest: Option<BindingRestElement>,
         type_annotation: Option<TsTypeAnnotation>,
+        optional: bool,
     ) -> ForStatementLeft {
         ForStatementLeft::AssignmentTarget(AssignmentTarget::ObjectAssignmentTarget(
-            self.object_pattern(span, properties, rest, type_annotation)
+            self.object_pattern(span, properties, rest, type_annotation, optional)
                 .into(),
         ))
     }
@@ -3459,9 +3467,11 @@ impl<'a> Ast<'a> {
         span: Span,
         name: AstUtf8,
         type_annotation: Option<TsTypeAnnotation>,
+        optional: bool,
     ) -> FormalParameterPattern {
         FormalParameterPattern::BindingIdentifier(
-            self.binding_identifier(span, name, type_annotation).into(),
+            self.binding_identifier(span, name, type_annotation, optional)
+                .into(),
         )
     }
     #[inline]
@@ -3471,9 +3481,10 @@ impl<'a> Ast<'a> {
         elements: SubRange<Option<BindingPattern>>,
         rest: Option<BindingRestElement>,
         type_annotation: Option<TsTypeAnnotation>,
+        optional: bool,
     ) -> FormalParameterPattern {
         FormalParameterPattern::ArrayPattern(
-            self.array_pattern(span, elements, rest, type_annotation)
+            self.array_pattern(span, elements, rest, type_annotation, optional)
                 .into(),
         )
     }
@@ -3484,9 +3495,10 @@ impl<'a> Ast<'a> {
         properties: SubRange<BindingProperty>,
         rest: Option<BindingRestElement>,
         type_annotation: Option<TsTypeAnnotation>,
+        optional: bool,
     ) -> FormalParameterPattern {
         FormalParameterPattern::ObjectPattern(
-            self.object_pattern(span, properties, rest, type_annotation)
+            self.object_pattern(span, properties, rest, type_annotation, optional)
                 .into(),
         )
     }
@@ -4487,6 +4499,7 @@ impl<'a> Ast<'a> {
         span: Span,
         name: AstUtf8,
         type_annotation: Option<TsTypeAnnotation>,
+        optional: bool,
     ) -> BindingIdentifier {
         let _extra_field0 = unsafe { (ExtraData { utf8: name }).units };
         let _extra_data = [_extra_field0[0], _extra_field0[1]];
@@ -4494,7 +4507,7 @@ impl<'a> Ast<'a> {
         BindingIdentifier(self.add_node(
             span,
             NodeKind::BindingIdentifier,
-            0,
+            (optional as u8),
             NodePayload {
                 binding_identifier: BindingIdentifierPayload {
                     type_annotation:
@@ -4583,6 +4596,7 @@ impl<'a> Ast<'a> {
         elements: SubRange<Option<BindingPattern>>,
         rest: Option<BindingRestElement>,
         type_annotation: Option<TsTypeAnnotation>,
+        optional: bool,
     ) -> ArrayPattern {
         let _extra_field0 = unsafe {
             (ExtraData {
@@ -4602,7 +4616,7 @@ impl<'a> Ast<'a> {
         ArrayPattern(self.add_node(
             span,
             NodeKind::ArrayPattern,
-            0,
+            (optional as u8),
             NodePayload {
                 array_pattern: ArrayPatternPayload {
                     rest: rest.map_or(u32::MAX, |node| node.node_id().index() as u32),
@@ -4618,6 +4632,7 @@ impl<'a> Ast<'a> {
         properties: SubRange<BindingProperty>,
         rest: Option<BindingRestElement>,
         type_annotation: Option<TsTypeAnnotation>,
+        optional: bool,
     ) -> ObjectPattern {
         let _extra_field0 = unsafe {
             (ExtraData {
@@ -4637,7 +4652,7 @@ impl<'a> Ast<'a> {
         ObjectPattern(self.add_node(
             span,
             NodeKind::ObjectPattern,
-            0,
+            (optional as u8),
             NodePayload {
                 object_pattern: ObjectPatternPayload {
                     rest: rest.map_or(u32::MAX, |node| node.node_id().index() as u32),
@@ -6517,9 +6532,11 @@ impl<'a> Ast<'a> {
         span: Span,
         name: AstUtf8,
         type_annotation: Option<TsTypeAnnotation>,
+        optional: bool,
     ) -> TsQualifiedNameLeft {
         TsQualifiedNameLeft::BindingIdentifier(
-            self.binding_identifier(span, name, type_annotation).into(),
+            self.binding_identifier(span, name, type_annotation, optional)
+                .into(),
         )
     }
     #[inline]
@@ -7130,8 +7147,12 @@ impl<'a> Ast<'a> {
         span: Span,
         name: AstUtf8,
         type_annotation: Option<TsTypeAnnotation>,
+        optional: bool,
     ) -> TsModuleName {
-        TsModuleName::BindingIdentifier(self.binding_identifier(span, name, type_annotation).into())
+        TsModuleName::BindingIdentifier(
+            self.binding_identifier(span, name, type_annotation, optional)
+                .into(),
+        )
     }
     #[inline]
     pub fn ts_module_name_string_literal(

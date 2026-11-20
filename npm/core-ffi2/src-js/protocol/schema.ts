@@ -112,6 +112,7 @@ export const layouts: readonly NodeLayout[] = [
   { name: "BindingIdentifier", extra: 4, fields: [
     [Field.name, 4],
     [Field.typeAnnotation, 3],
+    [Field.optional, 9],
   ] },
   { name: "IdentifierName", extra: null, fields: [
     [Field.name, 8],
@@ -132,11 +133,13 @@ export const layouts: readonly NodeLayout[] = [
     [Field.elements, 15],
     [Field.rest, 3],
     [Field.typeAnnotation, 16],
+    [Field.optional, 9],
   ] },
   { name: "ObjectPattern", extra: 4, fields: [
     [Field.properties, 1],
     [Field.rest, 3],
     [Field.typeAnnotation, 16],
+    [Field.optional, 9],
   ] },
   { name: "BindingProperty", extra: null, fields: [
     [Field.key, 11],

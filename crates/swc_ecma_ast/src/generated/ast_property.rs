@@ -2704,6 +2704,10 @@ impl PrivateIdentifier {
 }
 impl BindingIdentifier {
     #[inline]
+    pub fn optional<'a>(self, ast: &crate::Ast<'a>) -> bool {
+        (unsafe { *ast.nodes.flags_unchecked(self.0) } & 1u8) != 0
+    }
+    #[inline]
     pub fn type_annotation<'a>(self, ast: &crate::Ast<'a>) -> Option<TsTypeAnnotation> {
         let raw = unsafe {
             ast.nodes
@@ -2726,6 +2730,11 @@ impl BindingIdentifier {
         debug_assert!(offset + 2usize <= ast.extra_data.len());
         let offset = ExtraDataId::from_usize_unchecked(offset);
         unsafe { (ast.read_extra_data(offset)).utf8 }
+    }
+    #[inline]
+    pub fn set_optional<'a>(self, ast: &mut crate::Ast<'a>, optional: bool) {
+        let slot = unsafe { ast.nodes.flags_mut_unchecked(self.0) };
+        *slot = (*slot & 254u8) | optional as u8;
     }
     #[inline]
     pub fn set_type_annotation<'a>(
@@ -2914,6 +2923,10 @@ impl BindingRestElement {
 }
 impl ArrayPattern {
     #[inline]
+    pub fn optional<'a>(self, ast: &crate::Ast<'a>) -> bool {
+        (unsafe { *ast.nodes.flags_unchecked(self.0) } & 1u8) != 0
+    }
+    #[inline]
     pub fn rest<'a>(self, ast: &crate::Ast<'a>) -> Option<BindingRestElement> {
         let raw = unsafe { ast.nodes.data_unchecked(self.0).array_pattern.rest };
         (raw != u32::MAX).then(|| BindingRestElement(NodeId::from_raw_unchecked(raw)))
@@ -2955,6 +2968,11 @@ impl ArrayPattern {
                 (raw != u32::MAX).then(|| TsTypeAnnotation(NodeId::from_raw_unchecked(raw)))
             }
         }
+    }
+    #[inline]
+    pub fn set_optional<'a>(self, ast: &mut crate::Ast<'a>, optional: bool) {
+        let slot = unsafe { ast.nodes.flags_mut_unchecked(self.0) };
+        *slot = (*slot & 254u8) | optional as u8;
     }
     #[inline]
     pub fn set_rest<'a>(self, ast: &mut crate::Ast<'a>, rest: Option<BindingRestElement>) {
@@ -3014,6 +3032,10 @@ impl ArrayPattern {
 }
 impl ObjectPattern {
     #[inline]
+    pub fn optional<'a>(self, ast: &crate::Ast<'a>) -> bool {
+        (unsafe { *ast.nodes.flags_unchecked(self.0) } & 1u8) != 0
+    }
+    #[inline]
     pub fn rest<'a>(self, ast: &crate::Ast<'a>) -> Option<BindingRestElement> {
         let raw = unsafe { ast.nodes.data_unchecked(self.0).object_pattern.rest };
         (raw != u32::MAX).then(|| BindingRestElement(NodeId::from_raw_unchecked(raw)))
@@ -3055,6 +3077,11 @@ impl ObjectPattern {
                 (raw != u32::MAX).then(|| TsTypeAnnotation(NodeId::from_raw_unchecked(raw)))
             }
         }
+    }
+    #[inline]
+    pub fn set_optional<'a>(self, ast: &mut crate::Ast<'a>, optional: bool) {
+        let slot = unsafe { ast.nodes.flags_mut_unchecked(self.0) };
+        *slot = (*slot & 254u8) | optional as u8;
     }
     #[inline]
     pub fn set_rest<'a>(self, ast: &mut crate::Ast<'a>, rest: Option<BindingRestElement>) {
