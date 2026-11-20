@@ -437,7 +437,6 @@ export interface FormalParameter extends BaseNode {
   decorators: Array<Decorator>;
   pattern: FormalParameterPattern;
   initializer: Expr | null;
-  optional: boolean;
 }
 
 export interface FormalParameterRest extends BaseNode {

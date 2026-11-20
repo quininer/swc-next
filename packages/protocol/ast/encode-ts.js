@@ -1204,8 +1204,7 @@ function encFormalParameter(n) {
   const v_0 = encArray(n.decorators, encDecorator, false);
   const v_1 = encFormalParameterPattern(_pattern);
   const v_2 = _initializer == null ? NULL : encExpr(_initializer);
-  const v_3 = _pattern.optional ? 1 : 0;
-  isTs |= (n.decorators?.length ?? 0) | v_3;
+  isTs |= (n.decorators?.length ?? 0);
   if (_pattern.optional && _pattern.typeAnnotation == null && _hasInitializer) {
     const span = v_1 * 2;
     // Undo the decoder's optional-marker extension without underflowing empty spans.
@@ -1217,7 +1216,6 @@ function encFormalParameter(n) {
   writeArrayRange(v_0, n.decorators, extra, (extraId + 0) * 4);
   setPayloadU32(index, 0, v_1);
   setExtraU32(extraId + 2, 0, v_2);
-  nodeFlags[index] |= (v_3) & 1;
   return index;
 }
 

@@ -3432,10 +3432,9 @@ impl<'a> Ast<'a> {
         decorators: SubRange<Decorator>,
         pattern: FormalParameterPattern,
         initializer: Option<Expr>,
-        optional: bool,
     ) -> FormalParameterItem {
         FormalParameterItem::FormalParameter(
-            self.formal_parameter(span, decorators, pattern, initializer, optional)
+            self.formal_parameter(span, decorators, pattern, initializer)
                 .into(),
         )
     }
@@ -5566,7 +5565,6 @@ impl<'a> Ast<'a> {
         decorators: SubRange<Decorator>,
         pattern: FormalParameterPattern,
         initializer: Option<Expr>,
-        optional: bool,
     ) -> FormalParameter {
         let _extra_field0 = unsafe {
             (ExtraData {
@@ -5586,7 +5584,7 @@ impl<'a> Ast<'a> {
         FormalParameter(self.add_node(
             span,
             NodeKind::FormalParameter,
-            (optional as u8),
+            0,
             NodePayload {
                 formal_parameter: FormalParameterPayload {
                     pattern,

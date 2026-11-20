@@ -1193,14 +1193,12 @@ function encFormalParameter(n) {
   const v_0 = encArray(n.decorators, encDecorator, false);
   const v_1 = encFormalParameterPattern(_pattern);
   const v_2 = _initializer == null ? NULL : encExpr(_initializer);
-  const v_3 = 0;
   const extraId = allocExtra(3);
   const index = allocNode(59, n.start, n.end);
   setPayloadU32(index, 4, extraId);
   writeArrayRange(v_0, n.decorators, extra, (extraId + 0) * 4);
   setPayloadU32(index, 0, v_1);
   setExtraU32(extraId + 2, 0, v_2);
-  nodeFlags[index] |= (v_3) & 1;
   return index;
 }
 

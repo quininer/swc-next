@@ -193,7 +193,6 @@ fn parameters(
                 SubRange::empty(),
                 FormalParameterPattern::BindingIdentifier(binding),
                 None,
-                false,
             ))
         })
         .collect();

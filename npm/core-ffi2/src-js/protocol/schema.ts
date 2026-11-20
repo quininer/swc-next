@@ -340,7 +340,6 @@ export const layouts: readonly NodeLayout[] = [
     [Field.decorators, 1],
     [Field.pattern, 11],
     [Field.initializer, 16],
-    [Field.optional, 9],
   ] },
   { name: "FormalParameterRest", extra: 4, fields: [
     [Field.decorators, 1],

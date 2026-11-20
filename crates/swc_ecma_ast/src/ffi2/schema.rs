@@ -2563,7 +2563,6 @@ pub(super) fn validate_fields(
                 ],
                 true,
             )?;
-            input.boolean(Field::Flags(0u8, 1u8))?;
         }
         NodeKind::FormalParameterRest => {
             input.extra(4usize, 3usize)?;

@@ -5484,10 +5484,6 @@ impl FormalParameters {
 }
 impl FormalParameter {
     #[inline]
-    pub fn optional<'a>(self, ast: &crate::Ast<'a>) -> bool {
-        (unsafe { *ast.nodes.flags_unchecked(self.0) } & 1u8) != 0
-    }
-    #[inline]
     pub fn pattern<'a>(self, ast: &crate::Ast<'a>) -> FormalParameterPattern {
         unsafe { ast.nodes.data_unchecked(self.0).formal_parameter.pattern }
     }
@@ -5528,11 +5524,6 @@ impl FormalParameter {
                 (raw != u32::MAX).then(|| Expr(NodeId::from_raw_unchecked(raw)))
             }
         }
-    }
-    #[inline]
-    pub fn set_optional<'a>(self, ast: &mut crate::Ast<'a>, optional: bool) {
-        let slot = unsafe { ast.nodes.flags_mut_unchecked(self.0) };
-        *slot = (*slot & 254u8) | optional as u8;
     }
     #[inline]
     pub fn set_pattern<'a>(self, ast: &mut crate::Ast<'a>, pattern: FormalParameterPattern) {
