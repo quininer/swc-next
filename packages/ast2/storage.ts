@@ -1,6 +1,6 @@
 import type { AstView } from "./index.ts";
 import type { FieldDescriptor } from "./types.ts";
-import { layouts, nativeExtraCounts, nativeField } from "./schema.ts";
+import { layouts, nativeExtraCounts, nativeField, NodeKind } from "./schema.ts";
 import { initialFields } from "./protocol.ts";
 import { NONE, NONE as U32_MAX, PAYLOAD_SIZE, ROW_SIZE, EXTRA_SIZE, UTF8_STRINGS } from "./layout.ts";
 
@@ -58,6 +58,8 @@ export class DeltaArena {
     this.flags = u32(base.flags, "AST flags");
     this.bytes = undefined;
     this.view = undefined;
+    // Intern strings lazily without changing the arena's hidden class.
+    this.stringIds = undefined;
     this.rowsOffset = 8;
     this.metadataOffset = 0;
     this.extraOffset = 8;
@@ -149,7 +151,10 @@ export class DeltaArena {
 
   /** Append one validated node row and its extra block with a single capacity check. */
   appendNode(kind: number, start: number, end: number, extraCount: number) {
-    this.reserve(this.rowCount + 1, this.extraUsed + extraCount);
+    // The value commonly follows a new string literal. Reserve both sections
+    // together instead of replacing the buffer on that first write.
+    const strings = this.stringsCapacity === 0 && kind === NodeKind.StringLiteral ? 1 : this.stringUsed;
+    this.reserve(this.rowCount + 1, this.extraUsed + extraCount, strings);
     const id = this.nodeCount;
     this.rowCount++; this.newNodeCount++;
     const offset = this.rowsOffset + (id - this.baseNodeCount) * ROW_SIZE;
@@ -201,6 +206,21 @@ export class DeltaArena {
     if (length === 0) { return; }
     const used = this.stringUsed;
     u32(this.baseStringLength + used + length, "String pool");
+    const units = value.length;
+    if (units <= 64 && used + units <= this.stringsCapacity) {
+      const bytes = this.bytes!, offset = this.stringsOffset + used;
+      let index = 0;
+      for (; index < units; index++) {
+        const code = value.charCodeAt(index);
+        if (code > 0x7f) { break; }
+        bytes[offset + index] = code;
+      }
+      if (index === units) {
+        this.stringUsed = used + units;
+        return;
+      }
+      // Nothing is published yet. The UTF-8/WTF-8 path rewrites the prefix.
+    }
     this.reserve(this.rowCount, this.extraUsed, used + length);
     const offset = this.stringsOffset + used;
     const written = isWellFormed(value)
