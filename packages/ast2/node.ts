@@ -2151,13 +2151,17 @@ export class NodeView {
   }
   set source(value: FieldInput<"source">) {
     const ast = this.#ast, id = this.#id;
-    if (this.#version !== ast._editVersion) { this._refresh(); }
-    const kind = this.#kind;
-    switch (kind) {
+    switch (ast.kind(id)) {
       case 76:
       case 77:
       case 107:
         ast._writeNodeAt(id, 0, value);
+        break;
+      case 84:
+        ast._writeExtraNodeAt(id, 4, 0, value);
+        break;
+      case 82:
+        ast._writeExtraNodeAt(id, 4, 2, value);
         break;
       default: ast.writeNativeField(id, Field.source, value);
     }
