@@ -261,14 +261,14 @@ export class AstView {
   }
   /** Views already hold a validated logical ID; original slots read directly. */
   _kindAt(id: number): number {
-    const kind = id < this.#nodeCount ? this._bytes[this._kinds + id] : this._arena!.kind(id);
+    const kind = id < this.#nodeCount ? this._bytes[this._kinds + (id >>> 0)] : this._arena!.kind(id);
     if (kind === undefined || kind >= layouts.length) { throw new RangeError("Unknown AST node kind"); }
     return kind;
   }
   /** Internal callers already validated the logical ID and resolved its row. */
   _payloadAt(id: number, row: number): number {
     if (row !== -1) { return row + 16; }
-    return this._payloads + id * PAYLOAD_SIZE;
+    return this._payloads + (id >>> 0) * PAYLOAD_SIZE;
   }
   _typeAt(id: number, kind = this._kindAt(id)): string {
     return layouts[kind].name;
