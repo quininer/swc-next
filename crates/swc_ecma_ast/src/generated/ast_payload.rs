@@ -217,8 +217,7 @@ pub(crate) struct PrivateIdentifierPayload {
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub(crate) struct BindingIdentifierPayload {
-    pub(crate) type_annotation: u32,
-    pub(crate) extra_data_start: ExtraDataId,
+    pub(crate) name: AstUtf8,
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -234,13 +233,13 @@ pub(crate) struct LabelIdentifierPayload {
 #[derive(Clone, Copy)]
 pub(crate) struct AssignmentPatternPayload {
     pub(crate) left: BindingPattern,
-    pub(crate) extra_data_start: ExtraDataId,
+    pub(crate) right: Expr,
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub(crate) struct BindingRestElementPayload {
     pub(crate) argument: BindingPattern,
-    pub(crate) type_annotation: u32,
+    pub(crate) _pad0: [u8; 4usize],
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -305,7 +304,7 @@ pub(crate) struct VariableDeclarationPayload {
 #[derive(Clone, Copy)]
 pub(crate) struct VariableDeclaratorPayload {
     pub(crate) id: BindingPattern,
-    pub(crate) init: u32,
+    pub(crate) extra_data_start: ExtraDataId,
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -353,7 +352,7 @@ pub(crate) struct TryStatementPayload {
 #[derive(Clone, Copy)]
 pub(crate) struct CatchClausePayload {
     pub(crate) param: u32,
-    pub(crate) body: BlockStatement,
+    pub(crate) extra_data_start: ExtraDataId,
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -1088,10 +1087,8 @@ const _: () = {
     assert!(std::mem::size_of::<AstUtf8>() == 8usize);
     assert!(std::mem::offset_of!(PrivateIdentifierPayload, name) == 0usize);
     assert!(std::mem::size_of::<BindingIdentifierPayload>() == 8);
-    assert!(std::mem::size_of::<u32>() == 4usize);
-    assert!(std::mem::offset_of!(BindingIdentifierPayload, type_annotation) == 0usize);
-    assert!(std::mem::size_of::<ExtraDataId>() == 4);
-    assert!(std::mem::offset_of!(BindingIdentifierPayload, extra_data_start) == 4usize);
+    assert!(std::mem::size_of::<AstUtf8>() == 8usize);
+    assert!(std::mem::offset_of!(BindingIdentifierPayload, name) == 0usize);
     assert!(std::mem::size_of::<IdentifierNamePayload>() == 8);
     assert!(std::mem::size_of::<AstUtf8>() == 8usize);
     assert!(std::mem::offset_of!(IdentifierNamePayload, name) == 0usize);
@@ -1101,13 +1098,11 @@ const _: () = {
     assert!(std::mem::size_of::<AssignmentPatternPayload>() == 8);
     assert!(std::mem::size_of::<BindingPattern>() == 4usize);
     assert!(std::mem::offset_of!(AssignmentPatternPayload, left) == 0usize);
-    assert!(std::mem::size_of::<ExtraDataId>() == 4);
-    assert!(std::mem::offset_of!(AssignmentPatternPayload, extra_data_start) == 4usize);
+    assert!(std::mem::size_of::<Expr>() == 4usize);
+    assert!(std::mem::offset_of!(AssignmentPatternPayload, right) == 4usize);
     assert!(std::mem::size_of::<BindingRestElementPayload>() == 8);
     assert!(std::mem::size_of::<BindingPattern>() == 4usize);
     assert!(std::mem::offset_of!(BindingRestElementPayload, argument) == 0usize);
-    assert!(std::mem::size_of::<u32>() == 4usize);
-    assert!(std::mem::offset_of!(BindingRestElementPayload, type_annotation) == 4usize);
     assert!(std::mem::size_of::<ArrayPatternPayload>() == 8);
     assert!(std::mem::size_of::<u32>() == 4usize);
     assert!(std::mem::offset_of!(ArrayPatternPayload, rest) == 0usize);
@@ -1155,8 +1150,8 @@ const _: () = {
     assert!(std::mem::size_of::<VariableDeclaratorPayload>() == 8);
     assert!(std::mem::size_of::<BindingPattern>() == 4usize);
     assert!(std::mem::offset_of!(VariableDeclaratorPayload, id) == 0usize);
-    assert!(std::mem::size_of::<u32>() == 4usize);
-    assert!(std::mem::offset_of!(VariableDeclaratorPayload, init) == 4usize);
+    assert!(std::mem::size_of::<ExtraDataId>() == 4);
+    assert!(std::mem::offset_of!(VariableDeclaratorPayload, extra_data_start) == 4usize);
     assert!(std::mem::size_of::<IfStatementPayload>() == 8);
     assert!(std::mem::size_of::<Expr>() == 4usize);
     assert!(std::mem::offset_of!(IfStatementPayload, test) == 0usize);
@@ -1195,8 +1190,8 @@ const _: () = {
     assert!(std::mem::size_of::<CatchClausePayload>() == 8);
     assert!(std::mem::size_of::<u32>() == 4usize);
     assert!(std::mem::offset_of!(CatchClausePayload, param) == 0usize);
-    assert!(std::mem::size_of::<BlockStatement>() == 4usize);
-    assert!(std::mem::offset_of!(CatchClausePayload, body) == 4usize);
+    assert!(std::mem::size_of::<ExtraDataId>() == 4);
+    assert!(std::mem::offset_of!(CatchClausePayload, extra_data_start) == 4usize);
     assert!(std::mem::size_of::<BreakStatementPayload>() == 8);
     assert!(std::mem::size_of::<u32>() == 4usize);
     assert!(std::mem::offset_of!(BreakStatementPayload, label) == 0usize);
@@ -1746,7 +1741,6 @@ pub(crate) fn swap_payload_endian(bytes: &mut [u8; 8], kind: NodeKind) {
         }
         NodeKind::BindingRestElement => {
             bytes[0usize..4usize].reverse();
-            bytes[4usize..8usize].reverse();
         }
         NodeKind::ArrayPattern => {
             bytes[0usize..4usize].reverse();

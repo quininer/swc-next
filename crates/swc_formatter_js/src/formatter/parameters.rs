@@ -172,7 +172,7 @@ impl CallbackParameterShape {
         }
         let identifier = matches!(parameter,
             RuntimeParameter::Callable(CallableParameter::Formal(node))
-                if node.pattern(ast).type_annotation(ast).is_none()
+                if node.type_annotation(ast).is_none()
                     && node.initializer(ast).is_none()
                     && matches!(ast.formal_parameter_pattern_data(node.pattern(ast)),
                         FormalParameterPatternData::BindingIdentifier(_)));
@@ -419,7 +419,7 @@ impl<'ast, 'source> Formatter<'ast, 'source> {
                     ast.formal_parameter_pattern_data(parameter.pattern(ast)),
                     FormalParameterPatternData::BindingIdentifier(_)
                 ) && parameter.initializer(ast).is_none()
-                    && parameter.pattern(ast).type_annotation(ast).is_none()
+                    && parameter.type_annotation(ast).is_none()
                     && !parameter.optional(ast)
                     && first_head.is_none_or(|head| head.decorators.is_empty())
             })
@@ -562,7 +562,7 @@ impl<'ast, 'source> Formatter<'ast, 'source> {
             Some(self.prepare_typed_formal_parameter(
                 parameter,
                 ContentMode::Formatted,
-                parameter.pattern(ast).type_annotation(ast),
+                parameter.type_annotation(ast),
                 parameter.optional(ast),
             )?)
         } else {

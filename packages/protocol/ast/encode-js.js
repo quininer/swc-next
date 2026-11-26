@@ -574,14 +574,8 @@ function encPrivateIdentifier(n) {
 
 function encBindingIdentifier(n) {
   const v_0 = n.name;
-  const v_1 = NULL;
-  const v_2 = 0;
-  const extraId = allocExtra(2);
   const index = allocNode(13, n.start, n.end);
-  setPayloadU32(index, 4, extraId);
-  encStr(v_0, extra, (extraId + 0) * 4);
-  setPayloadU32(index, 0, v_1);
-  nodeFlags[index] |= (v_2) & 1;
+  encStr(v_0, payload, index * 8 + 0);
   return index;
 }
 
@@ -602,22 +596,16 @@ function encLabelIdentifier(n) {
 function encAssignmentPattern(n) {
   const v_0 = encBindingPattern(n.left);
   const v_1 = encExpr(n.right);
-  const v_2 = NULL;
-  const extraId = allocExtra(2);
   const index = allocNode(16, n.start, n.end);
-  setPayloadU32(index, 4, extraId);
   setPayloadU32(index, 0, v_0);
-  setExtraU32(extraId + 0, 0, v_1);
-  setExtraU32(extraId + 1, 0, v_2);
+  setPayloadU32(index, 4, v_1);
   return index;
 }
 
 function encBindingRestElement(n) {
   const v_0 = encBindingPattern(n.argument);
-  const v_1 = NULL;
   const index = allocNode(17, n.start, n.end);
   setPayloadU32(index, 0, v_0);
-  setPayloadU32(index, 4, v_1);
   return index;
 }
 
@@ -635,15 +623,11 @@ function encArrayPattern(n) {
   }
   const v_0 = _itemsStart;
   const v_1 = _rest == null ? NULL : encBindingRestElement(_rest);
-  const v_2 = NULL;
-  const v_3 = 0;
-  const extraId = allocExtra(3);
+  const extraId = allocExtra(2);
   const index = allocNode(18, n.start, n.end);
   setPayloadU32(index, 4, extraId);
   writeRange(v_0, _itemCount, extra, (extraId + 0) * 4);
   setPayloadU32(index, 0, v_1);
-  setExtraU32(extraId + 2, 0, v_2);
-  nodeFlags[index] |= (v_3) & 1;
   return index;
 }
 
@@ -670,15 +654,11 @@ function encObjectPattern(n) {
   }
   const v_0 = _itemsStart;
   const v_1 = _rest == null ? NULL : encBindingRestElement(_rest);
-  const v_2 = NULL;
-  const v_3 = 0;
-  const extraId = allocExtra(3);
+  const extraId = allocExtra(2);
   const index = allocNode(19, n.start, n.end);
   setPayloadU32(index, 4, extraId);
   writeRange(v_0, _itemCount, extra, (extraId + 0) * 4);
   setPayloadU32(index, 0, v_1);
-  setExtraU32(extraId + 2, 0, v_2);
-  nodeFlags[index] |= (v_3) & 1;
   return index;
 }
 
@@ -774,12 +754,16 @@ function encVariableDeclaration(n) {
 
 function encVariableDeclarator(n) {
   const v_0 = encBindingPattern(n.id);
-  const v_1 = n.init == null ? NULL : encExpr(n.init);
-  const v_2 = 0;
+  const v_1 = NULL;
+  const v_2 = n.init == null ? NULL : encExpr(n.init);
+  const v_3 = 0;
+  const extraId = allocExtra(2);
   const index = allocNode(28, n.start, n.end);
+  setPayloadU32(index, 4, extraId);
   setPayloadU32(index, 0, v_0);
-  setPayloadU32(index, 4, v_1);
-  nodeFlags[index] |= (v_2) & 1;
+  setExtraU32(extraId + 0, 0, v_1);
+  setExtraU32(extraId + 1, 0, v_2);
+  nodeFlags[index] |= (v_3) & 1;
   return index;
 }
 
@@ -876,10 +860,14 @@ function encTryStatement(n) {
 
 function encCatchClause(n) {
   const v_0 = n.param == null ? NULL : encBindingPattern(n.param);
-  const v_1 = encBlockStatement(n.body);
+  const v_1 = NULL;
+  const v_2 = encBlockStatement(n.body);
+  const extraId = allocExtra(2);
   const index = allocNode(36, n.start, n.end);
+  setPayloadU32(index, 4, extraId);
   setPayloadU32(index, 0, v_0);
-  setPayloadU32(index, 4, v_1);
+  setExtraU32(extraId + 0, 0, v_1);
+  setExtraU32(extraId + 1, 0, v_2);
   return index;
 }
 
@@ -1192,13 +1180,17 @@ function encFormalParameter(n) {
   const _initializer = _hasInitializer ? n.right : null;
   const v_0 = encArray(n.decorators, encDecorator, false);
   const v_1 = encFormalParameterPattern(_pattern);
-  const v_2 = _initializer == null ? NULL : encExpr(_initializer);
-  const extraId = allocExtra(3);
+  const v_2 = NULL;
+  const v_3 = _initializer == null ? NULL : encExpr(_initializer);
+  const v_4 = 0;
+  const extraId = allocExtra(4);
   const index = allocNode(59, n.start, n.end);
   setPayloadU32(index, 4, extraId);
   writeArrayRange(v_0, n.decorators, extra, (extraId + 0) * 4);
   setPayloadU32(index, 0, v_1);
   setExtraU32(extraId + 2, 0, v_2);
+  setExtraU32(extraId + 3, 0, v_3);
+  nodeFlags[index] |= (v_4) & 1;
   return index;
 }
 

@@ -2704,66 +2704,13 @@ impl PrivateIdentifier {
 }
 impl BindingIdentifier {
     #[inline]
-    pub fn optional<'a>(self, ast: &crate::Ast<'a>) -> bool {
-        (unsafe { *ast.nodes.flags_unchecked(self.0) } & 1u8) != 0
-    }
-    #[inline]
-    pub fn type_annotation<'a>(self, ast: &crate::Ast<'a>) -> Option<TsTypeAnnotation> {
-        let raw = unsafe {
-            ast.nodes
-                .data_unchecked(self.0)
-                .binding_identifier
-                .type_annotation
-        };
-        (raw != u32::MAX).then(|| TsTypeAnnotation(NodeId::from_raw_unchecked(raw)))
-    }
-    #[inline]
     pub fn name<'a>(self, ast: &crate::Ast<'a>) -> AstUtf8 {
-        let start = unsafe {
-            ast.nodes
-                .data_unchecked(self.0)
-                .binding_identifier
-                .extra_data_start
-                .index()
-        };
-        let offset = unsafe { start.unchecked_add(0usize) };
-        debug_assert!(offset + 2usize <= ast.extra_data.len());
-        let offset = ExtraDataId::from_usize_unchecked(offset);
-        unsafe { (ast.read_extra_data(offset)).utf8 }
-    }
-    #[inline]
-    pub fn set_optional<'a>(self, ast: &mut crate::Ast<'a>, optional: bool) {
-        let slot = unsafe { ast.nodes.flags_mut_unchecked(self.0) };
-        *slot = (*slot & 254u8) | optional as u8;
-    }
-    #[inline]
-    pub fn set_type_annotation<'a>(
-        self,
-        ast: &mut crate::Ast<'a>,
-        type_annotation: Option<TsTypeAnnotation>,
-    ) {
-        let field_val: u32 = type_annotation.map_or(u32::MAX, |node| node.node_id().index() as u32);
-        unsafe {
-            ast.nodes
-                .data_mut_unchecked(self.0)
-                .binding_identifier
-                .type_annotation = field_val;
-        }
+        unsafe { ast.nodes.data_unchecked(self.0).binding_identifier.name }
     }
     #[inline]
     pub fn set_name<'a>(self, ast: &mut crate::Ast<'a>, name: AstUtf8) {
-        let start = unsafe {
-            ast.nodes
-                .data_unchecked(self.0)
-                .binding_identifier
-                .extra_data_start
-                .index()
-        };
-        let offset = unsafe { start.unchecked_add(0usize) };
-        debug_assert!(offset + 2usize <= ast.extra_data.len());
-        let offset = ExtraDataId::from_usize_unchecked(offset);
         unsafe {
-            ast.write_extra_data(offset, ExtraData { utf8: name });
+            ast.nodes.data_mut_unchecked(self.0).binding_identifier.name = name;
         }
     }
 }
@@ -2798,36 +2745,7 @@ impl AssignmentPattern {
     }
     #[inline]
     pub fn right<'a>(self, ast: &crate::Ast<'a>) -> Expr {
-        let start = unsafe {
-            ast.nodes
-                .data_unchecked(self.0)
-                .assignment_pattern
-                .extra_data_start
-                .index()
-        };
-        let offset = unsafe { start.unchecked_add(0usize) };
-        debug_assert!(offset < ast.extra_data.len());
-        let offset = ExtraDataId::from_usize_unchecked(offset);
-        unsafe { Expr((ast.extra_data.get_unchecked(offset)).node_id) }
-    }
-    #[inline]
-    pub fn type_annotation<'a>(self, ast: &crate::Ast<'a>) -> Option<TsTypeAnnotation> {
-        let start = unsafe {
-            ast.nodes
-                .data_unchecked(self.0)
-                .assignment_pattern
-                .extra_data_start
-                .index()
-        };
-        let offset = unsafe { start.unchecked_add(1usize) };
-        debug_assert!(offset < ast.extra_data.len());
-        let offset = ExtraDataId::from_usize_unchecked(offset);
-        unsafe {
-            {
-                let raw = (ast.extra_data.get_unchecked(offset)).optional_node_id;
-                (raw != u32::MAX).then(|| TsTypeAnnotation(NodeId::from_raw_unchecked(raw)))
-            }
-        }
+        unsafe { ast.nodes.data_unchecked(self.0).assignment_pattern.right }
     }
     #[inline]
     pub fn set_left<'a>(self, ast: &mut crate::Ast<'a>, left: BindingPattern) {
@@ -2837,43 +2755,11 @@ impl AssignmentPattern {
     }
     #[inline]
     pub fn set_right<'a>(self, ast: &mut crate::Ast<'a>, right: Expr) {
-        let start = unsafe {
-            ast.nodes
-                .data_unchecked(self.0)
-                .assignment_pattern
-                .extra_data_start
-                .index()
-        };
-        let offset = unsafe { start.unchecked_add(0usize) };
-        debug_assert!(offset < ast.extra_data.len());
-        let offset = ExtraDataId::from_usize_unchecked(offset);
         unsafe {
-            *ast.extra_data.get_unchecked_mut(offset) = ExtraDataUnit {
-                node_id: (right).node_id(),
-            };
-        }
-    }
-    #[inline]
-    pub fn set_type_annotation<'a>(
-        self,
-        ast: &mut crate::Ast<'a>,
-        type_annotation: Option<TsTypeAnnotation>,
-    ) {
-        let start = unsafe {
             ast.nodes
-                .data_unchecked(self.0)
+                .data_mut_unchecked(self.0)
                 .assignment_pattern
-                .extra_data_start
-                .index()
-        };
-        let offset = unsafe { start.unchecked_add(1usize) };
-        debug_assert!(offset < ast.extra_data.len());
-        let offset = ExtraDataId::from_usize_unchecked(offset);
-        unsafe {
-            *ast.extra_data.get_unchecked_mut(offset) = ExtraDataUnit {
-                optional_node_id: (type_annotation)
-                    .map_or(u32::MAX, |node| node.node_id().index() as u32),
-            };
+                .right = right;
         }
     }
 }
@@ -2888,16 +2774,6 @@ impl BindingRestElement {
         }
     }
     #[inline]
-    pub fn type_annotation<'a>(self, ast: &crate::Ast<'a>) -> Option<TsTypeAnnotation> {
-        let raw = unsafe {
-            ast.nodes
-                .data_unchecked(self.0)
-                .binding_rest_element
-                .type_annotation
-        };
-        (raw != u32::MAX).then(|| TsTypeAnnotation(NodeId::from_raw_unchecked(raw)))
-    }
-    #[inline]
     pub fn set_argument<'a>(self, ast: &mut crate::Ast<'a>, argument: BindingPattern) {
         unsafe {
             ast.nodes
@@ -2906,26 +2782,8 @@ impl BindingRestElement {
                 .argument = argument;
         }
     }
-    #[inline]
-    pub fn set_type_annotation<'a>(
-        self,
-        ast: &mut crate::Ast<'a>,
-        type_annotation: Option<TsTypeAnnotation>,
-    ) {
-        let field_val: u32 = type_annotation.map_or(u32::MAX, |node| node.node_id().index() as u32);
-        unsafe {
-            ast.nodes
-                .data_mut_unchecked(self.0)
-                .binding_rest_element
-                .type_annotation = field_val;
-        }
-    }
 }
 impl ArrayPattern {
-    #[inline]
-    pub fn optional<'a>(self, ast: &crate::Ast<'a>) -> bool {
-        (unsafe { *ast.nodes.flags_unchecked(self.0) } & 1u8) != 0
-    }
     #[inline]
     pub fn rest<'a>(self, ast: &crate::Ast<'a>) -> Option<BindingRestElement> {
         let raw = unsafe { ast.nodes.data_unchecked(self.0).array_pattern.rest };
@@ -2949,30 +2807,6 @@ impl ArrayPattern {
                 SubRange::new(range.start, range.end)
             }
         }
-    }
-    #[inline]
-    pub fn type_annotation<'a>(self, ast: &crate::Ast<'a>) -> Option<TsTypeAnnotation> {
-        let start = unsafe {
-            ast.nodes
-                .data_unchecked(self.0)
-                .array_pattern
-                .extra_data_start
-                .index()
-        };
-        let offset = unsafe { start.unchecked_add(2usize) };
-        debug_assert!(offset < ast.extra_data.len());
-        let offset = ExtraDataId::from_usize_unchecked(offset);
-        unsafe {
-            {
-                let raw = (ast.extra_data.get_unchecked(offset)).optional_node_id;
-                (raw != u32::MAX).then(|| TsTypeAnnotation(NodeId::from_raw_unchecked(raw)))
-            }
-        }
-    }
-    #[inline]
-    pub fn set_optional<'a>(self, ast: &mut crate::Ast<'a>, optional: bool) {
-        let slot = unsafe { ast.nodes.flags_mut_unchecked(self.0) };
-        *slot = (*slot & 254u8) | optional as u8;
     }
     #[inline]
     pub fn set_rest<'a>(self, ast: &mut crate::Ast<'a>, rest: Option<BindingRestElement>) {
@@ -3006,35 +2840,8 @@ impl ArrayPattern {
             );
         }
     }
-    #[inline]
-    pub fn set_type_annotation<'a>(
-        self,
-        ast: &mut crate::Ast<'a>,
-        type_annotation: Option<TsTypeAnnotation>,
-    ) {
-        let start = unsafe {
-            ast.nodes
-                .data_unchecked(self.0)
-                .array_pattern
-                .extra_data_start
-                .index()
-        };
-        let offset = unsafe { start.unchecked_add(2usize) };
-        debug_assert!(offset < ast.extra_data.len());
-        let offset = ExtraDataId::from_usize_unchecked(offset);
-        unsafe {
-            *ast.extra_data.get_unchecked_mut(offset) = ExtraDataUnit {
-                optional_node_id: (type_annotation)
-                    .map_or(u32::MAX, |node| node.node_id().index() as u32),
-            };
-        }
-    }
 }
 impl ObjectPattern {
-    #[inline]
-    pub fn optional<'a>(self, ast: &crate::Ast<'a>) -> bool {
-        (unsafe { *ast.nodes.flags_unchecked(self.0) } & 1u8) != 0
-    }
     #[inline]
     pub fn rest<'a>(self, ast: &crate::Ast<'a>) -> Option<BindingRestElement> {
         let raw = unsafe { ast.nodes.data_unchecked(self.0).object_pattern.rest };
@@ -3058,30 +2865,6 @@ impl ObjectPattern {
                 SubRange::new(range.start, range.end)
             }
         }
-    }
-    #[inline]
-    pub fn type_annotation<'a>(self, ast: &crate::Ast<'a>) -> Option<TsTypeAnnotation> {
-        let start = unsafe {
-            ast.nodes
-                .data_unchecked(self.0)
-                .object_pattern
-                .extra_data_start
-                .index()
-        };
-        let offset = unsafe { start.unchecked_add(2usize) };
-        debug_assert!(offset < ast.extra_data.len());
-        let offset = ExtraDataId::from_usize_unchecked(offset);
-        unsafe {
-            {
-                let raw = (ast.extra_data.get_unchecked(offset)).optional_node_id;
-                (raw != u32::MAX).then(|| TsTypeAnnotation(NodeId::from_raw_unchecked(raw)))
-            }
-        }
-    }
-    #[inline]
-    pub fn set_optional<'a>(self, ast: &mut crate::Ast<'a>, optional: bool) {
-        let slot = unsafe { ast.nodes.flags_mut_unchecked(self.0) };
-        *slot = (*slot & 254u8) | optional as u8;
     }
     #[inline]
     pub fn set_rest<'a>(self, ast: &mut crate::Ast<'a>, rest: Option<BindingRestElement>) {
@@ -3113,29 +2896,6 @@ impl ObjectPattern {
                     sub_range: SubRange::new((properties).start, (properties).end),
                 },
             );
-        }
-    }
-    #[inline]
-    pub fn set_type_annotation<'a>(
-        self,
-        ast: &mut crate::Ast<'a>,
-        type_annotation: Option<TsTypeAnnotation>,
-    ) {
-        let start = unsafe {
-            ast.nodes
-                .data_unchecked(self.0)
-                .object_pattern
-                .extra_data_start
-                .index()
-        };
-        let offset = unsafe { start.unchecked_add(2usize) };
-        debug_assert!(offset < ast.extra_data.len());
-        let offset = ExtraDataId::from_usize_unchecked(offset);
-        unsafe {
-            *ast.extra_data.get_unchecked_mut(offset) = ExtraDataUnit {
-                optional_node_id: (type_annotation)
-                    .map_or(u32::MAX, |node| node.node_id().index() as u32),
-            };
         }
     }
 }
@@ -3493,9 +3253,42 @@ impl VariableDeclarator {
         unsafe { ast.nodes.data_unchecked(self.0).variable_declarator.id }
     }
     #[inline]
+    pub fn type_annotation<'a>(self, ast: &crate::Ast<'a>) -> Option<TsTypeAnnotation> {
+        let start = unsafe {
+            ast.nodes
+                .data_unchecked(self.0)
+                .variable_declarator
+                .extra_data_start
+                .index()
+        };
+        let offset = unsafe { start.unchecked_add(0usize) };
+        debug_assert!(offset < ast.extra_data.len());
+        let offset = ExtraDataId::from_usize_unchecked(offset);
+        unsafe {
+            {
+                let raw = (ast.extra_data.get_unchecked(offset)).optional_node_id;
+                (raw != u32::MAX).then(|| TsTypeAnnotation(NodeId::from_raw_unchecked(raw)))
+            }
+        }
+    }
+    #[inline]
     pub fn init<'a>(self, ast: &crate::Ast<'a>) -> Option<Expr> {
-        let raw = unsafe { ast.nodes.data_unchecked(self.0).variable_declarator.init };
-        (raw != u32::MAX).then(|| Expr(NodeId::from_raw_unchecked(raw)))
+        let start = unsafe {
+            ast.nodes
+                .data_unchecked(self.0)
+                .variable_declarator
+                .extra_data_start
+                .index()
+        };
+        let offset = unsafe { start.unchecked_add(1usize) };
+        debug_assert!(offset < ast.extra_data.len());
+        let offset = ExtraDataId::from_usize_unchecked(offset);
+        unsafe {
+            {
+                let raw = (ast.extra_data.get_unchecked(offset)).optional_node_id;
+                (raw != u32::MAX).then(|| Expr(NodeId::from_raw_unchecked(raw)))
+            }
+        }
     }
     #[inline]
     pub fn set_definite<'a>(self, ast: &mut crate::Ast<'a>, definite: bool) {
@@ -3509,13 +3302,44 @@ impl VariableDeclarator {
         }
     }
     #[inline]
-    pub fn set_init<'a>(self, ast: &mut crate::Ast<'a>, init: Option<Expr>) {
-        let field_val: u32 = init.map_or(u32::MAX, |node| node.node_id().index() as u32);
-        unsafe {
+    pub fn set_type_annotation<'a>(
+        self,
+        ast: &mut crate::Ast<'a>,
+        type_annotation: Option<TsTypeAnnotation>,
+    ) {
+        let start = unsafe {
             ast.nodes
-                .data_mut_unchecked(self.0)
+                .data_unchecked(self.0)
                 .variable_declarator
-                .init = field_val;
+                .extra_data_start
+                .index()
+        };
+        let offset = unsafe { start.unchecked_add(0usize) };
+        debug_assert!(offset < ast.extra_data.len());
+        let offset = ExtraDataId::from_usize_unchecked(offset);
+        unsafe {
+            *ast.extra_data.get_unchecked_mut(offset) = ExtraDataUnit {
+                optional_node_id: (type_annotation)
+                    .map_or(u32::MAX, |node| node.node_id().index() as u32),
+            };
+        }
+    }
+    #[inline]
+    pub fn set_init<'a>(self, ast: &mut crate::Ast<'a>, init: Option<Expr>) {
+        let start = unsafe {
+            ast.nodes
+                .data_unchecked(self.0)
+                .variable_declarator
+                .extra_data_start
+                .index()
+        };
+        let offset = unsafe { start.unchecked_add(1usize) };
+        debug_assert!(offset < ast.extra_data.len());
+        let offset = ExtraDataId::from_usize_unchecked(offset);
+        unsafe {
+            *ast.extra_data.get_unchecked_mut(offset) = ExtraDataUnit {
+                optional_node_id: (init).map_or(u32::MAX, |node| node.node_id().index() as u32),
+            };
         }
     }
 }
@@ -4090,8 +3914,37 @@ impl CatchClause {
         (raw != u32::MAX).then(|| BindingPattern(NodeId::from_raw_unchecked(raw)))
     }
     #[inline]
+    pub fn type_annotation<'a>(self, ast: &crate::Ast<'a>) -> Option<TsTypeAnnotation> {
+        let start = unsafe {
+            ast.nodes
+                .data_unchecked(self.0)
+                .catch_clause
+                .extra_data_start
+                .index()
+        };
+        let offset = unsafe { start.unchecked_add(0usize) };
+        debug_assert!(offset < ast.extra_data.len());
+        let offset = ExtraDataId::from_usize_unchecked(offset);
+        unsafe {
+            {
+                let raw = (ast.extra_data.get_unchecked(offset)).optional_node_id;
+                (raw != u32::MAX).then(|| TsTypeAnnotation(NodeId::from_raw_unchecked(raw)))
+            }
+        }
+    }
+    #[inline]
     pub fn body<'a>(self, ast: &crate::Ast<'a>) -> BlockStatement {
-        unsafe { ast.nodes.data_unchecked(self.0).catch_clause.body }
+        let start = unsafe {
+            ast.nodes
+                .data_unchecked(self.0)
+                .catch_clause
+                .extra_data_start
+                .index()
+        };
+        let offset = unsafe { start.unchecked_add(1usize) };
+        debug_assert!(offset < ast.extra_data.len());
+        let offset = ExtraDataId::from_usize_unchecked(offset);
+        unsafe { BlockStatement((ast.extra_data.get_unchecked(offset)).node_id) }
     }
     #[inline]
     pub fn set_param<'a>(self, ast: &mut crate::Ast<'a>, param: Option<BindingPattern>) {
@@ -4101,9 +3954,44 @@ impl CatchClause {
         }
     }
     #[inline]
-    pub fn set_body<'a>(self, ast: &mut crate::Ast<'a>, body: BlockStatement) {
+    pub fn set_type_annotation<'a>(
+        self,
+        ast: &mut crate::Ast<'a>,
+        type_annotation: Option<TsTypeAnnotation>,
+    ) {
+        let start = unsafe {
+            ast.nodes
+                .data_unchecked(self.0)
+                .catch_clause
+                .extra_data_start
+                .index()
+        };
+        let offset = unsafe { start.unchecked_add(0usize) };
+        debug_assert!(offset < ast.extra_data.len());
+        let offset = ExtraDataId::from_usize_unchecked(offset);
         unsafe {
-            ast.nodes.data_mut_unchecked(self.0).catch_clause.body = body;
+            *ast.extra_data.get_unchecked_mut(offset) = ExtraDataUnit {
+                optional_node_id: (type_annotation)
+                    .map_or(u32::MAX, |node| node.node_id().index() as u32),
+            };
+        }
+    }
+    #[inline]
+    pub fn set_body<'a>(self, ast: &mut crate::Ast<'a>, body: BlockStatement) {
+        let start = unsafe {
+            ast.nodes
+                .data_unchecked(self.0)
+                .catch_clause
+                .extra_data_start
+                .index()
+        };
+        let offset = unsafe { start.unchecked_add(1usize) };
+        debug_assert!(offset < ast.extra_data.len());
+        let offset = ExtraDataId::from_usize_unchecked(offset);
+        unsafe {
+            *ast.extra_data.get_unchecked_mut(offset) = ExtraDataUnit {
+                node_id: (body).node_id(),
+            };
         }
     }
 }
@@ -5484,6 +5372,10 @@ impl FormalParameters {
 }
 impl FormalParameter {
     #[inline]
+    pub fn optional<'a>(self, ast: &crate::Ast<'a>) -> bool {
+        (unsafe { *ast.nodes.flags_unchecked(self.0) } & 1u8) != 0
+    }
+    #[inline]
     pub fn pattern<'a>(self, ast: &crate::Ast<'a>) -> FormalParameterPattern {
         unsafe { ast.nodes.data_unchecked(self.0).formal_parameter.pattern }
     }
@@ -5507,7 +5399,7 @@ impl FormalParameter {
         }
     }
     #[inline]
-    pub fn initializer<'a>(self, ast: &crate::Ast<'a>) -> Option<Expr> {
+    pub fn type_annotation<'a>(self, ast: &crate::Ast<'a>) -> Option<TsTypeAnnotation> {
         let start = unsafe {
             ast.nodes
                 .data_unchecked(self.0)
@@ -5521,9 +5413,33 @@ impl FormalParameter {
         unsafe {
             {
                 let raw = (ast.extra_data.get_unchecked(offset)).optional_node_id;
+                (raw != u32::MAX).then(|| TsTypeAnnotation(NodeId::from_raw_unchecked(raw)))
+            }
+        }
+    }
+    #[inline]
+    pub fn initializer<'a>(self, ast: &crate::Ast<'a>) -> Option<Expr> {
+        let start = unsafe {
+            ast.nodes
+                .data_unchecked(self.0)
+                .formal_parameter
+                .extra_data_start
+                .index()
+        };
+        let offset = unsafe { start.unchecked_add(3usize) };
+        debug_assert!(offset < ast.extra_data.len());
+        let offset = ExtraDataId::from_usize_unchecked(offset);
+        unsafe {
+            {
+                let raw = (ast.extra_data.get_unchecked(offset)).optional_node_id;
                 (raw != u32::MAX).then(|| Expr(NodeId::from_raw_unchecked(raw)))
             }
         }
+    }
+    #[inline]
+    pub fn set_optional<'a>(self, ast: &mut crate::Ast<'a>, optional: bool) {
+        let slot = unsafe { ast.nodes.flags_mut_unchecked(self.0) };
+        *slot = (*slot & 254u8) | optional as u8;
     }
     #[inline]
     pub fn set_pattern<'a>(self, ast: &mut crate::Ast<'a>, pattern: FormalParameterPattern) {
@@ -5556,7 +5472,11 @@ impl FormalParameter {
         }
     }
     #[inline]
-    pub fn set_initializer<'a>(self, ast: &mut crate::Ast<'a>, initializer: Option<Expr>) {
+    pub fn set_type_annotation<'a>(
+        self,
+        ast: &mut crate::Ast<'a>,
+        type_annotation: Option<TsTypeAnnotation>,
+    ) {
         let start = unsafe {
             ast.nodes
                 .data_unchecked(self.0)
@@ -5565,6 +5485,25 @@ impl FormalParameter {
                 .index()
         };
         let offset = unsafe { start.unchecked_add(2usize) };
+        debug_assert!(offset < ast.extra_data.len());
+        let offset = ExtraDataId::from_usize_unchecked(offset);
+        unsafe {
+            *ast.extra_data.get_unchecked_mut(offset) = ExtraDataUnit {
+                optional_node_id: (type_annotation)
+                    .map_or(u32::MAX, |node| node.node_id().index() as u32),
+            };
+        }
+    }
+    #[inline]
+    pub fn set_initializer<'a>(self, ast: &mut crate::Ast<'a>, initializer: Option<Expr>) {
+        let start = unsafe {
+            ast.nodes
+                .data_unchecked(self.0)
+                .formal_parameter
+                .extra_data_start
+                .index()
+        };
+        let offset = unsafe { start.unchecked_add(3usize) };
         debug_assert!(offset < ast.extra_data.len());
         let offset = ExtraDataId::from_usize_unchecked(offset);
         unsafe {
@@ -8219,10 +8158,6 @@ impl TsFunction {
         ((unsafe { *ast.nodes.flags_unchecked(self.0) } >> 2u8) & 1u8) != 0
     }
     #[inline]
-    pub fn is_method<'a>(self, ast: &crate::Ast<'a>) -> bool {
-        ((unsafe { *ast.nodes.flags_unchecked(self.0) } >> 3u8) & 1u8) != 0
-    }
-    #[inline]
     pub fn id<'a>(self, ast: &crate::Ast<'a>) -> Option<BindingIdentifier> {
         let raw = unsafe { ast.nodes.data_unchecked(self.0).ts_function.id };
         (raw != u32::MAX).then(|| BindingIdentifier(NodeId::from_raw_unchecked(raw)))
@@ -8313,11 +8248,6 @@ impl TsFunction {
     pub fn set_declare<'a>(self, ast: &mut crate::Ast<'a>, declare: bool) {
         let slot = unsafe { ast.nodes.flags_mut_unchecked(self.0) };
         *slot = (*slot & 251u8) | (declare as u8) << 2u8;
-    }
-    #[inline]
-    pub fn set_is_method<'a>(self, ast: &mut crate::Ast<'a>, is_method: bool) {
-        let slot = unsafe { ast.nodes.flags_mut_unchecked(self.0) };
-        *slot = (*slot & 247u8) | (is_method as u8) << 3u8;
     }
     #[inline]
     pub fn set_id<'a>(self, ast: &mut crate::Ast<'a>, id: Option<BindingIdentifier>) {
