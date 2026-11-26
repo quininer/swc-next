@@ -6,7 +6,10 @@ import { NodeView } from "./node.ts";
 import { enums, nativeField, NodeKind } from "./schema.ts";
 import { writeNode, setSpan, fieldLocation, ensureArena } from "./storage.ts";
 import { Field, languages, sourceTypes } from "./protocol.ts";
-import { NONE, PAYLOAD_SIZE } from "./layout.ts";
+import { NONE } from "./layout.ts";
+
+// Keep the fixed wire stride local to the hot payload addressing code.
+const PAYLOAD_SIZE = 8;
 
 const EMPTY = new Uint8Array();
 

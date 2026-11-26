@@ -3,7 +3,7 @@ import type { DeltaArena } from "./storage.ts";
 import type { AstMeta, BufferInput, NodeList, FieldOffset, FieldDescriptor, AstNode, AstNodeInput, EnumValue, NodeDescriptor } from "./types.ts";
 export type * from "./native-types.d.ts";
 export type { Lang, SourceType } from "@swc-next/types";
-import { layouts, enums, nativeField, NodeKind } from "./schema.ts";
+import { layouts, enums, nativeField, NodeKind, NODE_KIND_COUNT } from "./schema.ts";
 import { NodeView, createNodeView, createNumericNodeView, NUMERIC_NODE_KIND } from "./node.ts";
 import { cloneNode as cloneNodeInto } from "./clone.ts";
 import { writeType, writeSpan, writeNativeField, finishEdits, writeStringAt, writeNodeAt, writeExtraNodeAt, writeBoolAt, writeNumberAt, writeEnumAt } from "./writer.ts";
@@ -11,8 +11,11 @@ import { fieldLocation, isWellFormed, newNode } from "./storage.ts";
 import { AstList, isList, listAt } from "./list.ts";
 import type { ListEntry } from "./list.ts";
 import { fieldNames, parserMeta, type FieldId } from "./protocol.ts";
-import { NONE, SPAN_SIZE, PAYLOAD_SIZE } from "./layout.ts";
+import { NONE, SPAN_SIZE } from "./layout.ts";
 import { PositionCache } from "./position.ts";
+
+// Keep the fixed wire stride local to the hot payload addressing code.
+const PAYLOAD_SIZE = 8;
 
 export { NodeKind } from "./schema.ts";
 export { Field, type FieldId } from "./protocol.ts";
@@ -54,10 +57,10 @@ export class AstView {
   }
   #nodeCount = 0;
   #rootId = 0;
-  #meta: AstMeta;
+  #totalNodeCount = 0;
   #source: string | undefined = undefined;
   _bytes: Uint8Array;
-  _flags = 0;
+  readonly _flags: number = 0;
   _diagnosticLength = 0;
   _view: DataView;
   _nodes = 0;
@@ -84,7 +87,6 @@ export class AstView {
     if (input === LAYOUT_TEMPLATE) {
       this._bytes = new Uint8Array();
       this._view = new DataView(this._bytes.buffer);
-      this.#meta = parserMeta[0];
       return;
     }
     const bytes = inputBytes(input);
@@ -144,7 +146,7 @@ export class AstView {
     }
     this.#nodeCount = nodeCount;
     this.#rootId = rootId;
-    this.#meta = parserMeta[flags];
+    this.#totalNodeCount = nodeCount;
     this.kind(rootId);
   }
   get nodeCount() {
@@ -153,7 +155,11 @@ export class AstView {
   get rootId() {
     return this._arena?.rootId ?? this.#rootId;
   }
-  get totalNodeCount() { return this._arena?.nodeCount ?? this.nodeCount; }
+  get totalNodeCount() { return this.#totalNodeCount; }
+  /** Read allocation state without dispatching to the public getter. */
+  _allocatedNodeCount(): number { return this.#totalNodeCount; }
+  /** Commit the next ID after the arena has reserved its row. */
+  _commitNewNode(): number { return this.#totalNodeCount++; }
   get extraDataCount() { return this._arena?.extraCount ?? this._extraCount; }
   get stringLength() { return this._arena?.stringLength ?? this._stringLength; }
   row(id: number): number { return this._arena === null ? -1 : this._arena.row(id); }
@@ -176,7 +182,7 @@ export class AstView {
     return removed;
   }
   get meta() {
-    return this._editor === null ? this.#meta : parserMeta[this._editor.flags];
+    return parserMeta[this._editor?.flags ?? this._flags];
   }
   get buffer() {
     return this._bytes;
@@ -265,7 +271,7 @@ export class AstView {
   /** Views already hold a validated logical ID; original slots read directly. */
   _kindAt(id: number): number {
     const kind = id < this.#nodeCount ? this._bytes[this._kinds + (id >>> 0)] : this._arena!.kind(id);
-    if (kind === undefined || kind >= layouts.length) { throw new RangeError("Unknown AST node kind"); }
+    if (kind === undefined || kind >= NODE_KIND_COUNT) { throw new RangeError("Unknown AST node kind"); }
     return kind;
   }
   /** Internal callers already validated the logical ID and resolved its row. */
@@ -317,7 +323,10 @@ export class AstView {
     const kind = id < this.#nodeCount
       ? this._view.getUint8(this._kinds + id)
       : this.kind(id);
-    if (kind >= layouts.length) { throw new RangeError("Unknown AST node kind"); }
+    return this.#wrapNodeView(id, kind);
+  }
+  #wrapNodeView(id: number, kind: number): NodeView {
+    if (kind >= NODE_KIND_COUNT) { throw new RangeError("Unknown AST node kind"); }
     this._createdNodeCount++;
     return kind === NUMERIC_NODE_KIND ? createNumericNodeView(this, id, kind) : new NodeView(this, id, kind);
   }
@@ -360,6 +369,22 @@ export class AstView {
     if (child >= this.totalNodeCount) { throw new RangeError("AST child out of bounds"); }
     return child;
   }
+  /** Read and wrap a child reference without checking the absent ID twice. */
+  _childViewAt(offset: number, optional: boolean, view = this._view): NodeView | null {
+    const child = view.getInt32(offset, true);
+    if (child >= 0 && child < this.#nodeCount) {
+      return this.#wrapNodeView(child, this._view.getUint8(this._kinds + child));
+    }
+    return this.#extendedChildView(child >>> 0, optional);
+  }
+  #extendedChildView(child: number, optional: boolean): NodeView | null {
+    if (child === 0xffffffff) {
+      if (!optional) { throw new RangeError("Missing required AST child"); }
+      return null;
+    }
+    if (child >= this.totalNodeCount) { throw new RangeError("AST child out of bounds"); }
+    return this.#wrapNodeView(child, this.kind(child));
+  }
   ref(id: number, slot: number, allowMissing = false): number {
     const field = this.fieldOffset(id, slot);
     if (!field) { return NONE; }
@@ -400,10 +425,7 @@ export class AstView {
       throw new RangeError(`Unsupported AST flags field ${type}`);
     }
     const { view, offset } = fieldLocation(this, id, descriptor, kind);
-    if (type === "node") {
-      const child = this.childAt(id, offset, optional, view);
-      return this._nodeAt(child);
-    }
+    if (type === "node") { return this._childViewAt(offset, optional, view); }
     if (type === "list") { return this.list(id, field); }
     if (type === "string") { return this.stringAt(offset, optional, view); }
     if (type.startsWith("enum:")) { return this.enumAt(offset, type.slice(5), optional, view); }
