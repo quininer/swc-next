@@ -56,7 +56,7 @@ export function writeSpan(ast: AstView, id: number, isStart: boolean, value: num
 /** Expose current storage. Setters and list operations write bytes; the layout is published here. */
 export function finishEdits(ast: AstView, options?: Partial<AstMeta>): [Uint8Array, Uint8Array] {
   const flags = options === undefined ? ast._editor?.flags ?? ast._flags : finishEditsFlags(ast, options);
-  ast._flushPendingLiterals();
+  ast._flushPendingNodes();
   ast._view.setUint32(ast.buffer.byteLength - 4, flags, true);
   editor(ast).flags = flags;
   const arena = ast._arena;
@@ -184,6 +184,8 @@ function directWrite(ast: AstView, id: number, kind: number, field: number, valu
     if (value == null && optional) { encoded = null; }
     else if (typeof value !== "string") { return false; }
     else { encoded = value; }
+    const slot = descriptor[0] ? ~descriptor[1] : descriptor[1];
+    if (bump && ast._stageString(id, slot, encoded)) { return true; }
   } else if (type === FieldType.Enum) {
     if (value == null && optional) { encoded = 255; }
     else {

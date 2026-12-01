@@ -322,7 +322,7 @@ function createArena(ast: AstView): DeltaArena {
 }
 
 export function ensureArena(ast: AstView) {
-  if (ast._arena === null) { ast._flushPendingLiterals(); }
+  if (ast._arena === null) { ast._flushPendingNodes(); }
   return ast._arena ??= createArena(ast);
 }
 
@@ -342,6 +342,52 @@ export function buildLiteralArena(ast: AstView, entries: (number | string)[], bu
       view.setUint32(row + 20, range.end, true);
     }
   }
+  return arena;
+}
+
+/** Allocate the arena once, then replay the staged rows and string writes. */
+export function buildPendingArena(ast: AstView, nodes: (number | string)[], kinds: number[] | null, strings: (number | string | null)[] | null,
+  extraCount: number, stringBudget: number): DeltaArena {
+  const arena = createArena(ast);
+  const view = arena.reserve(nodes.length / 3, extraCount, Math.max(1, stringBudget));
+  let row = arena.rowsOffset;
+  let extra = 0;
+  let write = 0;
+  const writeCount = strings?.length ?? 0;
+  for (let index = 0; index < nodes.length; index += 3, row += ROW_SIZE) {
+    const kind = kinds?.[index / 3] ?? NodeKind.StringLiteral;
+    view.setUint32(row, nodes[index] as number, true);
+    view.setUint32(row + 4, nodes[index + 1] as number, true);
+    view.setUint8(row + 8, kind);
+    const payload = row + 16;
+    const extraOffset = arena.extraOffset + extra * EXTRA_SIZE;
+    const pointer = layouts[kind].extra;
+    if (pointer !== null) {
+      view.setUint32(payload + pointer, arena.baseExtraCount + extra, true);
+    }
+    for (const field of initialFields[kind]) {
+      const descriptor = nativeField(kind, field)!;
+      const offset = descriptor[0] ? extraOffset + descriptor[1] * EXTRA_SIZE : payload + descriptor[1];
+      initializeField(view, offset, descriptor);
+    }
+    const first = nodes[index + 2] as string;
+    if (first !== "") {
+      const range = arena.internString(first);
+      view.setUint32(payload, range.start, true);
+      view.setUint32(payload + 4, range.end, true);
+    }
+    while (write < writeCount && strings![write] === index / 3) {
+      const slot = strings![write + 1] as number;
+      const value = strings![write + 2] as string | null;
+      const offset = slot < 0 ? extraOffset + (~slot) * EXTRA_SIZE : payload + slot;
+      const range = value ? arena.internString(value) : undefined;
+      view.setUint32(offset, range?.start ?? (value === null ? NONE : 0), true);
+      view.setUint32(offset + 4, range?.end ?? 0, true);
+      write += 3;
+    }
+    extra += nativeExtraCounts[kind];
+  }
+  arena.extraUsed = extra;
   return arena;
 }
 
@@ -484,7 +530,14 @@ function initializeFields(ast: AstView, id: number, kind: number) {
   for (const fieldId of initialFields[kind]) {
     const descriptor = nativeField(kind, fieldId)!;
     const field = fieldLocation(ast, id, descriptor, kind);
-    if (descriptor[2] === FieldType.Node || descriptor[2] === FieldType.String && descriptor[3]) { field.view.setUint32(field.offset, NONE, true); }
-    else if (descriptor[2] === FieldType.Enum && descriptor[3]) { field.view.setUint8(field.offset, 255); }
+    initializeField(field.view, field.offset, descriptor);
+  }
+}
+
+function initializeField(view: DataView, offset: number, descriptor: FieldDescriptor) {
+  if (descriptor[2] === FieldType.Node || descriptor[2] === FieldType.String && descriptor[3]) {
+    view.setUint32(offset, NONE, true);
+  } else if (descriptor[2] === FieldType.Enum && descriptor[3]) {
+    view.setUint8(offset, 255);
   }
 }

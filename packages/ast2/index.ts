@@ -3,11 +3,11 @@ import type { DeltaArena } from "./storage.ts";
 import type { AstMeta, BufferInput, NodeList, FieldOffset, FieldDescriptor, AstNode, AstNodeInput, EnumValue, NodeDescriptor } from "./types.ts";
 export type * from "./native-types.d.ts";
 export type { Lang, SourceType } from "@swc-next/types";
-import { layouts, inlineNodeField, inlineStringField, nativeField, NodeKind, NODE_KIND_COUNT, type NodeKindId } from "./schema.ts";
+import { layouts, fieldDescriptors, inlineNodeField, inlineStringField, nativeField, nativeExtraCounts, NodeKind, NODE_KIND_COUNT, type NodeKindId } from "./schema.ts";
 import { NodeView, createNodeView, createNumericNodeView, NUMERIC_NODE_KIND } from "./node.ts";
 import { cloneNode as cloneNodeInto } from "./clone.ts";
 import { writeSpan, writeNativeField, finishEdits, writeStringAt, writeNodeAt, writeExtraNodeAt, writeBoolAt, writeNumberAt, writeEnumAt } from "./writer.ts";
-import { buildLiteralArena, fieldLocation, isWellFormed, newNode } from "./storage.ts";
+import { buildLiteralArena, buildPendingArena, fieldLocation, isWellFormed, newNode } from "./storage.ts";
 import { AstList, isList, listAt } from "./list.ts";
 import type { ListEntry } from "./list.ts";
 import { Field, fieldNames, initialFields, parserMeta, type FieldId } from "./protocol.ts";
@@ -32,6 +32,8 @@ const MEMBER_INLINE = MEMBER_COMPUTED >= 0 && MEMBER_OPTIONAL >= 0 && MEMBER_PRO
 const LITERAL_KIND = NodeKind.StringLiteral;
 const PLAIN_LITERAL = layouts[LITERAL_KIND].extra === null && initialFields[LITERAL_KIND].length === 0 &&
   inlineStringField(LITERAL_KIND, Field.value) === 0 && inlineStringField(LITERAL_KIND, Field.raw) === 8;
+const STRING_NODE_KINDS = Uint8Array.from(layouts, layout =>
+  Number(layout.fields.some(([, descriptor]) => fieldDescriptors[descriptor]![2] === FieldType.String)));
 
 export { NodeKind, type NodeKindId } from "./schema.ts";
 export { Field, type FieldId } from "./protocol.ts";
@@ -75,8 +77,13 @@ export class AstView {
   #rootId = 0;
   #totalNodeCount = 0;
   #source: string | undefined = undefined;
-  // Triples of byte start, byte end, and value; no second representation until publication.
-  #pendingLiterals: (number | string)[] | null = null;
+  // Triples of byte start, byte end, and the first required inline string at offset zero.
+  #pendingNodes: (number | string)[] | null = null;
+  // Only non-default layouts record a kind. Other rows are plain string literals.
+  #pendingKinds: number[] | null = null;
+  // Additional string writes in order, as triples of pending row index, field slot, and value.
+  #pendingStrings: (number | string | null)[] | null = null;
+  #pendingExtraCount = 0;
   #pendingStringBudget = 0;
   _bytes: Uint8Array;
   readonly _flags: number = 0;
@@ -179,36 +186,59 @@ export class AstView {
   _allocatedNodeCount(): number { return this.#totalNodeCount; }
   /** Commit the next ID after the arena has reserved its row. */
   _commitNewNode(): number { return this.#totalNodeCount++; }
+  // Pending extra slots have no addresses until their rows are materialized.
   get extraDataCount() { return this._arena?.extraCount ?? this._extraCount; }
   get stringLength() {
-    if (this.#pendingLiterals !== null) { this._flushPendingLiterals(); }
+    if (this.#pendingNodes !== null) { this._flushPendingNodes(); }
     return this._arena?.stringLength ?? this._stringLength;
   }
   row(id: number): number {
     if (id < this.#nodeCount) { return -1; }
-    if (this.#pendingLiterals !== null && id < this.#totalNodeCount && Number.isInteger(id)) { this._flushPendingLiterals(); }
+    if (this.#pendingNodes !== null && id < this.#totalNodeCount && Number.isInteger(id)) { this._flushPendingNodes(); }
     return this._arena === null ? -1 : this._arena.row(id);
   }
-  _flushPendingLiterals(): void {
-    const pending = this.#pendingLiterals;
+  _flushPendingNodes(): void {
+    const pending = this.#pendingNodes;
     if (pending === null) { return; }
-    this._arena = buildLiteralArena(this, pending, this.#pendingStringBudget);
-    this.#pendingLiterals = null;
+    const kinds = this.#pendingKinds;
+    this._arena = kinds === null && this.#pendingStrings === null
+      ? buildLiteralArena(this, pending, this.#pendingStringBudget)
+      : buildPendingArena(this, pending, kinds, this.#pendingStrings, this.#pendingExtraCount, this.#pendingStringBudget);
+    this.#pendingNodes = null;
+    this.#pendingKinds = null;
+    this.#pendingStrings = null;
+    this.#pendingExtraCount = 0;
     this.#pendingStringBudget = 0;
   }
   new_node<T extends Node = Node>(kind: number, start = 0, end = start): AstNode<T> {
     let id = this.#totalNodeCount;
     if (PLAIN_LITERAL && kind === LITERAL_KIND && this._arena === null && id < NONE && id - this.#nodeCount < 0xffff &&
         Number.isInteger(start) && Number.isInteger(end) && start >= 0 && end >= start && end <= this._sourceLength) {
-      (this.#pendingLiterals ??= []).push(start + 0, end + 0, "");
+      (this.#pendingNodes ??= []).push(start + 0, end + 0, "");
       this.#totalNodeCount++;
       this._editVersion++;
-    } else { id = newNode(this, kind, start, end); }
+    } else { id = this.#newNodeWithLayout(kind, start, end); }
     this._createdNodeCount++;
     return createNodeView(this, id, kind as NodeKindId) as unknown as AstNode<T>;
   }
+  #newNodeWithLayout(kind: number, start: number, end: number): number {
+    const id = this.#totalNodeCount;
+    if (this._arena !== null || id >= NONE || id - this.#nodeCount >= 0xffff ||
+        !Number.isInteger(kind) || STRING_NODE_KINDS[kind] !== 1 ||
+        !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start || end > this._sourceLength) {
+      return newNode(this, kind, start, end);
+    }
+    const extra = this.#pendingExtraCount + nativeExtraCounts[kind];
+    if (this._extraCount + extra > NONE) { return newNode(this, kind, start, end); }
+    (this.#pendingKinds ??= [])[id - this.#nodeCount] = kind;
+    (this.#pendingNodes ??= []).push(start + 0, end + 0, "");
+    this.#pendingExtraCount = extra;
+    this.#totalNodeCount++;
+    this._editVersion++;
+    return id;
+  }
   get editBuffer() {
-    this._flushPendingLiterals();
+    this._flushPendingNodes();
     const arena = this._arena;
     return arena === null || !arena.rowCount && !arena.extraUsed && !arena.stringUsed
       ? null : arena.borrow(this.rootId, this._editor?.flags ?? this._flags);
@@ -258,10 +288,10 @@ export class AstView {
   _setSpan(id: number, isStart: boolean, value: number): void { writeSpan(this, id, isStart, value); }
   /** Internal fast paths for generated field setters with constant offsets. */
   _writeStringAt(id: number, offset: number, optional: boolean, value: unknown): void {
-    const pending = this.#pendingLiterals;
-    // Older or already-written rows must keep the original append-only string pool order.
+    const pending = this.#pendingNodes;
     if (pending !== null && id === this.#totalNodeCount - 1 && offset === 0 && !optional &&
-        typeof value === "string" && value.length <= 64 && pending[pending.length - 1] === "") {
+        typeof value === "string" && value.length <= 64 && pending[pending.length - 1] === "" &&
+        this.#pendingStrings === null) {
       const budget = this.#pendingStringBudget + value.length * 3;
       if (this._stringLength + budget < NONE) {
         pending[pending.length - 1] = value;
@@ -270,7 +300,24 @@ export class AstView {
         return;
       }
     }
+    if ((typeof value === "string" || optional && value == null) &&
+        this._stageString(id, offset, value ?? null)) { return; }
     writeStringAt(this, id, offset, optional, value);
+  }
+  // The caller validates the value and storage slot. Only the newest row can
+  // be staged, so replay preserves append-only string order.
+  _stageString(id: number, slot: number, value: string | null): boolean {
+    if (this.#pendingNodes === null || id !== this.#totalNodeCount - 1 ||
+        (value?.length ?? 0) > 64 || (this.#pendingStrings?.length ?? 0) >= 0xffff * 3) {
+      return false;
+    }
+    const budget = this.#pendingStringBudget + (value?.length ?? 0) * 3;
+    if (this._stringLength + budget >= NONE) { return false; }
+    // Negative slots encode extra-data word indices as their complements.
+    (this.#pendingStrings ??= []).push(id - this.#nodeCount, slot, value);
+    this.#pendingStringBudget = budget;
+    this._editVersion++;
+    return true;
   }
   _writeNodeAt(id: number, offset: number, value: unknown): void {
     writeNodeAt(this, id, offset, value);
@@ -323,7 +370,8 @@ export class AstView {
   /** Views already hold a validated logical ID; original slots read directly. */
   _kindAt(id: number): NodeKindId {
     const kind = id < this.#nodeCount ? this._bytes[this._kinds + (id >>> 0)]
-      : this.#pendingLiterals !== null && id < this.#totalNodeCount ? LITERAL_KIND : this._arena!.kind(id);
+      : this.#pendingNodes !== null && id < this.#totalNodeCount
+        ? this.#pendingKinds?.[id - this.#nodeCount] ?? LITERAL_KIND : this._arena!.kind(id);
     if (kind === undefined || kind >= NODE_KIND_COUNT) { throw new RangeError("Unknown AST node kind"); }
     return kind as NodeKindId;
   }
@@ -338,13 +386,13 @@ export class AstView {
   byteStart(id: number): number {
     this.validateId(id);
     if (id < this.#nodeCount) { return this._view.getUint32(this._nodes + id * SPAN_SIZE, true); }
-    const pending = this.#pendingLiterals;
+    const pending = this.#pendingNodes;
     return pending === null ? this._arena!.spanStart(id) : pending[(id - this.#nodeCount) * 3] as number;
   }
   byteEnd(id: number): number {
     this.validateId(id);
     if (id < this.#nodeCount) { return this._view.getUint32(this._nodes + id * SPAN_SIZE + 4, true); }
-    const pending = this.#pendingLiterals;
+    const pending = this.#pendingNodes;
     return pending === null ? this._arena!.spanEnd(id) : pending[(id - this.#nodeCount) * 3 + 1] as number;
   }
   start(id: number): number {

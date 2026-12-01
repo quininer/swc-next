@@ -530,6 +530,30 @@ test("borrowed literal strings preserve original write order and earlier ranges"
   expectCode(generateBuffersSync(...ast.encode()).code, 'import "./next";');
 });
 
+test("new string fields share pending storage across native node kinds", () => {
+  const ast = parseSync("before; `old`;");
+  const [statement, templateStatement] = ast.program.body;
+  const name = identifier(ast, "after");
+  const quasi = ast.new_node(NodeKind.TemplateElement);
+  quasi.raw = "new";
+  quasi.cooked = "new";
+  const number = ast.new_node(NodeKind.NumericLiteral);
+  number.raw = null;
+
+  statement.expression = name;
+  assert.equal(ast._arena, null);
+  assert.equal(name.typeId, NodeKind.IdentifierReference);
+  assert.equal(quasi.typeId, NodeKind.TemplateElement);
+  templateStatement.expression.quasis.set(0, quasi);
+
+  assert.equal(number.raw, null);
+  assert.equal(quasi.cooked, "new");
+  const raw = ast.bytesForString(quasi.nodeId, Field.raw);
+  const cooked = ast.bytesForString(quasi.nodeId, Field.cooked);
+  assert.equal(raw.byteOffset, cooked.byteOffset);
+  expectCode(generateBuffersSync(...ast.encode()).code, "after; `new`;");
+});
+
 test("new nodes and growth remain confined to the extension buffer", () => {
   const result = transform("const values = [];", (program, ast) => {
     program.body.get(0).declarators.get(0).init.elements = Array.from(
