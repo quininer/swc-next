@@ -19,11 +19,18 @@
       "types": "./index.d.ts",
       "import": "./index.js",
       "default": "./index.js"
+    },
+    "./estree": {
+      "types": "./estree.d.ts",
+      "default": "./estree.js"
     }
   },
   "files": [
     "index.js",
     "index.d.ts",
+    "estree.js",
+    "estree.d.ts",
+    "estree-aliases.js",
     "hook-compiler.js",
     "child-visitors.js",
     "visitor-keys.js",

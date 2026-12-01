@@ -144,7 +144,7 @@ const NO_PARENT = -1;
 
 // One context per walk. Prototype methods keep per-hook closures out of the
 // traversal; private fields keep the storage shape stable across walks.
-class WalkContext {
+export class WalkContext {
   #ast = null;
   #state;
   #frame;
@@ -205,6 +205,7 @@ class WalkContext {
   get key() {
     return fieldNames[this.#check().field] || null;
   }
+  get fieldId() { return this.#check().field; }
   get index() {
     const frame = this.#check();
     return frame.flags & REMOVED || frame.list === null ? null : frame.index;
@@ -224,6 +225,15 @@ class WalkContext {
     const ast = this.#ast;
     const kind = frame.version === ast._editVersion ? frame.kind : ast._kindAt(frame.id);
     return (this.#node = ast._nodeWithKind(frame.id, kind));
+  }
+  // Alternate views use the same per-hook cache and live kind as native views.
+  _projectNode(View) {
+    const node = this.#node;
+    if (node !== null) { return node; }
+    const frame = this.#check();
+    const ast = this.#ast;
+    const kind = frame.version === ast._editVersion ? frame.kind : ast._kindAt(frame.id);
+    return (this.#node = new View(ast, frame.id, kind));
   }
   get parent() {
     const frame = this.#check();
@@ -654,21 +664,21 @@ class WalkContext {
 // context; the pool retains no AST, views, handlers or caller state.
 const contexts = [];
 
-function runWalk(root, compiled, state) {
+function runWalk(root, compiled, state, pool = contexts, Context = WalkContext) {
   if (!(root instanceof NodeView)) {
     throw new TypeError("Expected a NodeView from @swc-next/ast2");
   }
   const ast = root.ast;
   const rootId = root.nodeId;
   ast.validateId(rootId);
-  let ctx = contexts.pop();
-  if (ctx === undefined) { ctx = new WalkContext(); }
+  let ctx = pool.pop();
+  if (ctx === undefined) { ctx = new Context(); }
   ctx.initialize(ast, compiled, state);
   try {
     ctx.visitRoot(rootId);
   } finally {
     ctx.reset();
-    if (contexts.length < 4) { contexts.push(ctx); }
+    if (pool.length < 4) { pool.push(ctx); }
   }
   return root;
 }
@@ -694,5 +704,14 @@ export function createWalker(hooks) {
     walk(root, state) {
       return runWalk(root, compiled, state);
     },
+  });
+}
+
+/** Internal entry point for opt-in alternative field views. */
+export function createWalkerWithContext(hooks, Context) {
+  const compiled = compile(hooks, kindActions);
+  const pool = [];
+  return Object.freeze({
+    walk(root, state) { return runWalk(root, compiled, state, pool, Context); },
   });
 }

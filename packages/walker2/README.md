@@ -179,3 +179,26 @@ validating edits. Their wrappers may differ across reads; use
 Buffer-backed lists are traversed through internal ranges until their public
 array is accessed or a context edit needs it. This applies to every visitor
 configuration and preserves callback order and structural editing behavior.
+
+## ESTree field adapter
+
+`@swc-next/walker2/estree` provides opt-in `estreeNode` and
+`createEstreeWalker` adapters for common identifiers, literals, member
+expressions, object properties, imports and JSX access. Views share native
+storage and are created on demand. Use `ctx.replace` with a native node or a
+plain ESTree string, number, boolean or null literal. In a member hook,
+`ctx.memberPropertyNameEquals(name)` compares the name of a non-computed,
+non-optional member without creating a view.
+
+Hooks accept ESTree names or numeric `NodeKind` keys. The context exposes
+`nodeId`, `kind`, `fieldId`, `parentId` and `parentKind` for use before requesting
+views. Function parameters expose a flat `params` array, with an
+`AssignmentPattern` for each defaulted parameter. Call arguments, declarations,
+object properties, array elements and block bodies expose array snapshots.
+Use context edits to update storage; list assignment works for fields backed
+by a single native list.
+
+The context exposes the projected parent and key for parameters and preserves
+`nativeParentId` for the physical edge. Structural edits still validate and
+operate on that edge. Parameter arrays are read-only snapshots, and some
+ESTree-specific fields and TypeScript projections retain native semantics.
