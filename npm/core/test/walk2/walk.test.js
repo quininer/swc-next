@@ -67,6 +67,8 @@ test("replacement visits new children and selects leave hooks for the new type",
         replacement.operator = "LogicalNot";
         replacement.argument = identifier(ast, "after");
         ctx.replace(replacement);
+        expect(ctx.node.isSame(replacement)).toBe(true);
+        expect(ctx.node.typeId).toBe(NodeKind.UnaryExpression);
       }
     },
     UnaryExpression: {

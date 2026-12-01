@@ -90,10 +90,6 @@ export class DeltaArena {
     return this.baseStringLength + this.stringUsed;
   }
 
-  has(id: number) {
-    return this.row(id) !== -1;
-  }
-
   row(id: number) {
     return Number.isInteger(id) && id >= this.baseNodeCount && id < this.nodeCount
       ? this.rowsOffset + (id - this.baseNodeCount) * ROW_SIZE : -1;

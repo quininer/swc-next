@@ -221,7 +221,9 @@ class WalkContext {
     const node = this.#node;
     if (node !== null) { return node; }
     const frame = this.#check();
-    return (this.#node = this.#ast._nodeAt(frame.id));
+    const ast = this.#ast;
+    const kind = frame.version === ast._editVersion ? frame.kind : ast._kindAt(frame.id);
+    return (this.#node = ast._nodeWithKind(frame.id, kind));
   }
   get parent() {
     const frame = this.#check();
@@ -416,7 +418,7 @@ class WalkContext {
     const end = start + ((action >>> 1) & COUNT_MASK);
     let version = ast._editVersion;
     for (let index = start; index < end; index++) {
-      if (this.#visitField(id, childProgram[index])) { return; }
+      if (this.#visitField(id, kind, childProgram[index])) { return; }
       if (ast._editVersion !== version) {
         version = ast._editVersion;
         const liveKind = ast._kindAt(id);
@@ -433,7 +435,7 @@ class WalkContext {
     const ast = this.#ast;
     for (let index = start; index < end; index++) {
       const descriptor = childDescriptor(kind, childProgram[index] & FIELD_MASK);
-      if (descriptor !== -1 && this.#visitField(id, descriptor)) { return; }
+      if (descriptor !== -1 && this.#visitField(id, kind, descriptor)) { return; }
       if (ast._editVersion !== version) {
         version = ast._editVersion;
         kind = ast._kindAt(id);
@@ -441,9 +443,9 @@ class WalkContext {
     }
   }
 
-  #visitField(id, descriptor) {
+  #visitField(id, kind, descriptor) {
     const field = descriptor & FIELD_MASK;
-    if (descriptor & LIST_CHILD) { return this.#visitList(id, field, descriptor); }
+    if (descriptor & LIST_CHILD) { return this.#visitList(id, kind, field, descriptor); }
     const child = readNativeChild(this.#ast, id, descriptor);
     return child !== NONE && this.visitScalarId(child, id, field);
   }
@@ -490,11 +492,12 @@ class WalkContext {
     this.#readListRange(cursor.owner, cursor.descriptor, cursor);
   }
 
-  #visitList(id, field, descriptor) {
+  // The traversal plan supplies the current owner kind. A mutation refreshes it in #syncList.
+  #visitList(id, kind, field, descriptor) {
     const ast = this.#ast;
     const cursor = this.#readListRange(id, descriptor, null);
     if (cursor === null) { return false; }
-    cursor.reset(ast, id, field, ast._kindAt(id), descriptor);
+    cursor.reset(ast, id, field, kind, descriptor);
     this.#ancestors[this.#depth++] = id;
     try {
       for (let index = 0; index < cursor.length; index++) {
@@ -516,7 +519,7 @@ class WalkContext {
     }
   }
 
-  // Entry points for the generated straight-line child readers.
+  // Child readers validate the ID and handle absent children before dispatch.
   visitScalarId(child, parent, field) {
     const kind = this.#ast._kindAt(child);
     const action = this.#actions[kind];
@@ -527,8 +530,8 @@ class WalkContext {
     return this.stopped;
   }
 
-  visitListField(id, field, index) {
-    return this.#visitList(id, field, childProgram[index]);
+  visitListField(id, kind, field, index) {
+    return this.#visitList(id, kind, field, childProgram[index]);
   }
 
   visitRemaining(id, kind, start, end) {

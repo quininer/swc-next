@@ -66,12 +66,16 @@ pub(crate) fn visitor_keys(schema: &Schema) -> Vec<RawOutput> {
             "\nfunction {reader}(ast, id, walker, first, kind) {{"
         )
         .unwrap();
-        children.push_str("  let version = ast._editVersion;\n  let row = ast.row(id), payload = ast._payloadAt(id, row);\n  let view = row === -1 ? ast._view : ast._arena.view;\n");
+        if fields.len() > 1 {
+            children.push_str("  let version = ast._editVersion;\n  let row = ast.row(id), payload = ast._payloadAt(id, row);\n  let view = row === -1 ? ast._view : ast._arena.view;\n");
+        } else {
+            children.push_str("  const row = ast.row(id), payload = ast._payloadAt(id, row);\n  const view = row === -1 ? ast._view : ast._arena.view;\n");
+        }
         for (index, (key, location, list, optional)) in fields.iter().enumerate() {
             if *list {
                 writeln!(
                     children,
-                    "  if (walker.visitListField(id, Field.{key}, first + {index})) {{ return true; }}"
+                    "  if (walker.visitListField(id, kind, Field.{key}, first + {index})) {{ return true; }}"
                 )
                 .unwrap();
             } else {
@@ -99,9 +103,17 @@ pub(crate) fn visitor_keys(schema: &Schema) -> Vec<RawOutput> {
                         unreachable!("flags field cannot be a child node")
                     }
                 }
-                writeln!(children, "    if (child !== 0xffffffff && walker.visitScalarId(child, id, Field.{key})) {{ return true; }}\n  }}").unwrap();
+                // childAt already rejects the absent ID for a required child.
+                let present = if *optional {
+                    "child !== 0xffffffff && "
+                } else {
+                    ""
+                };
+                writeln!(children, "    if ({present}walker.visitScalarId(child, id, Field.{key})) {{ return true; }}\n  }}").unwrap();
             }
-            writeln!(children, "  if (ast._editVersion !== version) {{\n    version = ast._editVersion;\n    const liveKind = ast._kindAt(id);\n    if (liveKind !== kind) {{ return walker.visitRemaining(id, liveKind, first + {}, first + {}); }}\n    row = ast.row(id); payload = ast._payloadAt(id, row); view = row === -1 ? ast._view : ast._arena.view;\n  }}", index + 1, fields.len()).unwrap();
+            if index + 1 < fields.len() {
+                writeln!(children, "  if (ast._editVersion !== version) {{\n    version = ast._editVersion;\n    const liveKind = ast._kindAt(id);\n    if (liveKind !== kind) {{ return walker.visitRemaining(id, liveKind, first + {}, first + {}); }}\n    row = ast.row(id); payload = ast._payloadAt(id, row); view = row === -1 ? ast._view : ast._arena.view;\n  }}", index + 1, fields.len()).unwrap();
+            }
         }
         children.push_str("  return false;\n}\n");
     }

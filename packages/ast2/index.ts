@@ -311,9 +311,10 @@ export class AstView {
     return finishEdits(this, meta);
   }
   validateId(id: number): void {
-    if (!Number.isInteger(id) || id < 0) { throw new RangeError("Invalid AST node ID"); }
-    if (id < this.#nodeCount || this.#pendingLiterals !== null && id < this.#totalNodeCount || this._arena?.has(id)) { return; }
-    throw new RangeError("Invalid AST node ID");
+    // Base rows, pending literals, and delta rows share one contiguous ID range.
+    if (!Number.isInteger(id) || id < 0 || id >= this.#totalNodeCount) {
+      throw new RangeError("Invalid AST node ID");
+    }
   }
   kind(id: number): NodeKindId {
     this.validateId(id);
@@ -362,25 +363,17 @@ export class AstView {
   }
   node(id: number): NodeView | null {
     if (id === NONE) { return null; }
-    if (id < this.#nodeCount) {
-      if (!Number.isInteger(id) || id < 0) { throw new RangeError("Invalid AST node ID"); }
-    } else {
-      this.validateId(id);
-    }
+    this.validateId(id);
     return this._nodeAt(id);
   }
-  /** Child slots have already checked their numeric IDs. */
-  _nodeAt(id: number): NodeView | null {
-    if (id === NONE) { return null; }
-    const kind = id < this.#nodeCount
-      ? this._view.getUint8(this._kinds + id)
-      : this.kind(id);
-    return this.#wrapNodeView(id, kind);
+  /** The caller must supply a valid node ID, excluding the absent-node sentinel. */
+  _nodeAt(id: number): NodeView {
+    return this._nodeWithKind(id, this._kindAt(id));
   }
-  #wrapNodeView(id: number, kind: number): NodeView {
-    if (kind >= NODE_KIND_COUNT) { throw new RangeError("Unknown AST node kind"); }
+  /** The caller supplies a valid ID and its current, already validated kind. */
+  _nodeWithKind(id: number, kind: NodeKindId): NodeView {
     this._createdNodeCount++;
-    return kind === NUMERIC_NODE_KIND ? createNumericNodeView(this, id, kind) : new NodeView(this, id, kind as NodeKindId);
+    return kind === NUMERIC_NODE_KIND ? createNumericNodeView(this, id, kind) : new NodeView(this, id, kind);
   }
   extraOffset(payload: number, pointer: number, slot: number, words = 1): number {
     const index = this._view.getUint32(payload + pointer, true) + slot;
@@ -434,7 +427,9 @@ export class AstView {
   _childViewAt(offset: number, optional: boolean, view = this._view): NodeView | null {
     const child = view.getInt32(offset, true);
     if (child >= 0 && child < this.#nodeCount) {
-      return this.#wrapNodeView(child, this._view.getUint8(this._kinds + child));
+      const kind = this._view.getUint8(this._kinds + child);
+      if (kind >= NODE_KIND_COUNT) { throw new RangeError("Unknown AST node kind"); }
+      return this._nodeWithKind(child, kind as NodeKindId);
     }
     return this.#extendedChildView(child >>> 0, optional);
   }
@@ -444,7 +439,7 @@ export class AstView {
       return null;
     }
     if (child >= this.totalNodeCount) { throw new RangeError("AST child out of bounds"); }
-    return this.#wrapNodeView(child, this.kind(child));
+    return this._nodeAt(child);
   }
   memberPropertyNameEquals(id: number, expected: string): boolean {
     if (MEMBER_INLINE && id >= 0 && id < this.#nodeCount) {
@@ -470,9 +465,9 @@ export class AstView {
     if (view.getUint8(payload + MEMBER_COMPUTED) || view.getUint8(payload + MEMBER_OPTIONAL)) { return false; }
     return this.#childStringEqualsAt(payload + MEMBER_PROPERTY, false, view, MEMBER_NAME, expected);
   }
+  /** The caller supplies the current kind, including for appended nodes. */
   _childStringEquals(id: number, kind: number, childField: FieldId, field: FieldId, expected: string): boolean {
     const row = this.row(id);
-    if (row !== -1) { kind = this._arena!.kind(id); }
     const inline = inlineNodeField(kind, childField);
     if (inline < 0) {
       const descriptor = nativeField(kind, childField);

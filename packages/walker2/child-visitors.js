@@ -7,7 +7,7 @@ function readBinaryExpression(ast, id, walker, first, kind) {
   let view = row === -1 ? ast._view : ast._arena.view;
   {
     const child = ast.childAt(id, payload + 0, false, view);
-    if (child !== 0xffffffff && walker.visitScalarId(child, id, Field.left)) { return true; }
+    if (walker.visitScalarId(child, id, Field.left)) { return true; }
   }
   if (ast._editVersion !== version) {
     version = ast._editVersion;
@@ -17,13 +17,7 @@ function readBinaryExpression(ast, id, walker, first, kind) {
   }
   {
     const child = ast.childAt(id, payload + 4, false, view);
-    if (child !== 0xffffffff && walker.visitScalarId(child, id, Field.right)) { return true; }
-  }
-  if (ast._editVersion !== version) {
-    version = ast._editVersion;
-    const liveKind = ast._kindAt(id);
-    if (liveKind !== kind) { return walker.visitRemaining(id, liveKind, first + 2, first + 2); }
-    row = ast.row(id); payload = ast._payloadAt(id, row); view = row === -1 ? ast._view : ast._arena.view;
+    if (walker.visitScalarId(child, id, Field.right)) { return true; }
   }
   return false;
 }
@@ -34,7 +28,7 @@ function readLogicalExpression(ast, id, walker, first, kind) {
   let view = row === -1 ? ast._view : ast._arena.view;
   {
     const child = ast.childAt(id, payload + 0, false, view);
-    if (child !== 0xffffffff && walker.visitScalarId(child, id, Field.left)) { return true; }
+    if (walker.visitScalarId(child, id, Field.left)) { return true; }
   }
   if (ast._editVersion !== version) {
     version = ast._editVersion;
@@ -44,13 +38,7 @@ function readLogicalExpression(ast, id, walker, first, kind) {
   }
   {
     const child = ast.childAt(id, payload + 4, false, view);
-    if (child !== 0xffffffff && walker.visitScalarId(child, id, Field.right)) { return true; }
-  }
-  if (ast._editVersion !== version) {
-    version = ast._editVersion;
-    const liveKind = ast._kindAt(id);
-    if (liveKind !== kind) { return walker.visitRemaining(id, liveKind, first + 2, first + 2); }
-    row = ast.row(id); payload = ast._payloadAt(id, row); view = row === -1 ? ast._view : ast._arena.view;
+    if (walker.visitScalarId(child, id, Field.right)) { return true; }
   }
   return false;
 }
@@ -61,7 +49,7 @@ function readAssignmentExpression(ast, id, walker, first, kind) {
   let view = row === -1 ? ast._view : ast._arena.view;
   {
     const child = ast.childAt(id, payload + 0, false, view);
-    if (child !== 0xffffffff && walker.visitScalarId(child, id, Field.left)) { return true; }
+    if (walker.visitScalarId(child, id, Field.left)) { return true; }
   }
   if (ast._editVersion !== version) {
     version = ast._editVersion;
@@ -71,13 +59,7 @@ function readAssignmentExpression(ast, id, walker, first, kind) {
   }
   {
     const child = ast.childAt(id, payload + 4, false, view);
-    if (child !== 0xffffffff && walker.visitScalarId(child, id, Field.right)) { return true; }
-  }
-  if (ast._editVersion !== version) {
-    version = ast._editVersion;
-    const liveKind = ast._kindAt(id);
-    if (liveKind !== kind) { return walker.visitRemaining(id, liveKind, first + 2, first + 2); }
-    row = ast.row(id); payload = ast._payloadAt(id, row); view = row === -1 ? ast._view : ast._arena.view;
+    if (walker.visitScalarId(child, id, Field.right)) { return true; }
   }
   return false;
 }
@@ -88,7 +70,7 @@ function readVariableDeclarator(ast, id, walker, first, kind) {
   let view = row === -1 ? ast._view : ast._arena.view;
   {
     const child = ast.childAt(id, payload + 0, false, view);
-    if (child !== 0xffffffff && walker.visitScalarId(child, id, Field.id)) { return true; }
+    if (walker.visitScalarId(child, id, Field.id)) { return true; }
   }
   if (ast._editVersion !== version) {
     version = ast._editVersion;
@@ -122,28 +104,15 @@ function readVariableDeclarator(ast, id, walker, first, kind) {
     const child = ast.childAt(id, offset, true, extraView);
     if (child !== 0xffffffff && walker.visitScalarId(child, id, Field.init)) { return true; }
   }
-  if (ast._editVersion !== version) {
-    version = ast._editVersion;
-    const liveKind = ast._kindAt(id);
-    if (liveKind !== kind) { return walker.visitRemaining(id, liveKind, first + 3, first + 3); }
-    row = ast.row(id); payload = ast._payloadAt(id, row); view = row === -1 ? ast._view : ast._arena.view;
-  }
   return false;
 }
 
 function readExpressionStatement(ast, id, walker, first, kind) {
-  let version = ast._editVersion;
-  let row = ast.row(id), payload = ast._payloadAt(id, row);
-  let view = row === -1 ? ast._view : ast._arena.view;
+  const row = ast.row(id), payload = ast._payloadAt(id, row);
+  const view = row === -1 ? ast._view : ast._arena.view;
   {
     const child = ast.childAt(id, payload + 0, false, view);
-    if (child !== 0xffffffff && walker.visitScalarId(child, id, Field.expression)) { return true; }
-  }
-  if (ast._editVersion !== version) {
-    version = ast._editVersion;
-    const liveKind = ast._kindAt(id);
-    if (liveKind !== kind) { return walker.visitRemaining(id, liveKind, first + 1, first + 1); }
-    row = ast.row(id); payload = ast._payloadAt(id, row); view = row === -1 ? ast._view : ast._arena.view;
+    if (walker.visitScalarId(child, id, Field.expression)) { return true; }
   }
   return false;
 }
@@ -154,7 +123,7 @@ function readMemberExpression(ast, id, walker, first, kind) {
   let view = row === -1 ? ast._view : ast._arena.view;
   {
     const child = ast.childAt(id, payload + 0, false, view);
-    if (child !== 0xffffffff && walker.visitScalarId(child, id, Field.object)) { return true; }
+    if (walker.visitScalarId(child, id, Field.object)) { return true; }
   }
   if (ast._editVersion !== version) {
     version = ast._editVersion;
@@ -164,13 +133,7 @@ function readMemberExpression(ast, id, walker, first, kind) {
   }
   {
     const child = ast.childAt(id, payload + 4, false, view);
-    if (child !== 0xffffffff && walker.visitScalarId(child, id, Field.property)) { return true; }
-  }
-  if (ast._editVersion !== version) {
-    version = ast._editVersion;
-    const liveKind = ast._kindAt(id);
-    if (liveKind !== kind) { return walker.visitRemaining(id, liveKind, first + 2, first + 2); }
-    row = ast.row(id); payload = ast._payloadAt(id, row); view = row === -1 ? ast._view : ast._arena.view;
+    if (walker.visitScalarId(child, id, Field.property)) { return true; }
   }
   return false;
 }
@@ -181,7 +144,7 @@ function readCallExpression(ast, id, walker, first, kind) {
   let view = row === -1 ? ast._view : ast._arena.view;
   {
     const child = ast.childAt(id, payload + 0, false, view);
-    if (child !== 0xffffffff && walker.visitScalarId(child, id, Field.callee)) { return true; }
+    if (walker.visitScalarId(child, id, Field.callee)) { return true; }
   }
   if (ast._editVersion !== version) {
     version = ast._editVersion;
@@ -205,13 +168,7 @@ function readCallExpression(ast, id, walker, first, kind) {
     if (liveKind !== kind) { return walker.visitRemaining(id, liveKind, first + 2, first + 3); }
     row = ast.row(id); payload = ast._payloadAt(id, row); view = row === -1 ? ast._view : ast._arena.view;
   }
-  if (walker.visitListField(id, Field.arguments, first + 2)) { return true; }
-  if (ast._editVersion !== version) {
-    version = ast._editVersion;
-    const liveKind = ast._kindAt(id);
-    if (liveKind !== kind) { return walker.visitRemaining(id, liveKind, first + 3, first + 3); }
-    row = ast.row(id); payload = ast._payloadAt(id, row); view = row === -1 ? ast._view : ast._arena.view;
-  }
+  if (walker.visitListField(id, kind, Field.arguments, first + 2)) { return true; }
   return false;
 }
 

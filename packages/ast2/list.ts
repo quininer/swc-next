@@ -1,3 +1,4 @@
+import { NONE } from "./layout.ts";
 import type { AstView } from "./index.ts";
 import type { NodeDescriptor } from "./types.ts";
 import type { NodeView } from "./node.ts";
@@ -44,7 +45,8 @@ export class AstList<T = ListEntry> implements Iterable<T> {
     return this.#getAt(index);
   }
   #getAt(index: number): T {
-    return this.ast._nodeAt(this.#nodeId(index)) as T;
+    const id = this.#nodeId(index);
+    return (id === NONE ? null : this.ast._nodeAt(id)) as T;
   }
   set(index: number, value: T | NodeDescriptor): void {
     if (!Number.isInteger(index) || index < 0 || index >= this.length) { throw new RangeError("AST list index out of bounds"); }
