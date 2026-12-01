@@ -2,7 +2,7 @@ import type { AstView } from "./index.ts";
 import type { FieldDescriptor } from "./types.ts";
 import { layouts, nativeExtraCounts, nativeField, NodeKind, NODE_KIND_COUNT, type NodeKindId } from "./schema.ts";
 import { initialFields } from "./protocol.ts";
-import { NONE, NONE as U32_MAX, ROW_SIZE, EXTRA_SIZE, UTF8_STRINGS } from "./layout.ts";
+import { FieldType, NONE, NONE as U32_MAX, ROW_SIZE, EXTRA_SIZE, UTF8_STRINGS } from "./layout.ts";
 
 // Keep the fixed wire stride local to the hot payload addressing code.
 const PAYLOAD_SIZE = 8;
@@ -359,7 +359,7 @@ export function fieldLocation(ast: AstView, id: number, descriptor: FieldDescrip
   if (descriptor[0] === 0) { return { view, offset: payload + descriptor[1] }; }
   const start = view.getUint32(payload + layout.extra!, true);
   const index = start + descriptor[1];
-  const words = descriptor[2] === "list" || descriptor[2] === "string" || descriptor[2] === "f64" ? 2 : 1;
+  const words = descriptor[2] === FieldType.List || descriptor[2] === FieldType.String || descriptor[2] === FieldType.F64 ? 2 : 1;
   const limit = start < ast._extraCount ? ast._extraCount : ast.extraDataCount;
   if (index + words > limit) { throw new RangeError("AST extra-data reference out of bounds"); }
   view = index < ast._extraCount ? ast._view : arena!.view!;
@@ -488,7 +488,7 @@ function initializeFields(ast: AstView, id: number, kind: number) {
   for (const fieldId of initialFields[kind]) {
     const descriptor = nativeField(kind, fieldId)!;
     const field = fieldLocation(ast, id, descriptor, kind);
-    if (descriptor[2] === "node" || descriptor[2] === "string" && descriptor[3]) { field.view.setUint32(field.offset, NONE, true); }
-    else if (descriptor[2].startsWith("enum:") && descriptor[3]) { field.view.setUint8(field.offset, 255); }
+    if (descriptor[2] === FieldType.Node || descriptor[2] === FieldType.String && descriptor[3]) { field.view.setUint32(field.offset, NONE, true); }
+    else if (descriptor[2] === FieldType.Enum && descriptor[3]) { field.view.setUint8(field.offset, 255); }
   }
 }

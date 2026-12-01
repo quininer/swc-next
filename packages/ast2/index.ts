@@ -3,7 +3,7 @@ import type { DeltaArena } from "./storage.ts";
 import type { AstMeta, BufferInput, NodeList, FieldOffset, FieldDescriptor, AstNode, AstNodeInput, EnumValue, NodeDescriptor } from "./types.ts";
 export type * from "./native-types.d.ts";
 export type { Lang, SourceType } from "@swc-next/types";
-import { layouts, enums, inlineNodeField, inlineStringField, nativeField, NodeKind, NODE_KIND_COUNT, type NodeKindId } from "./schema.ts";
+import { layouts, inlineNodeField, inlineStringField, nativeField, NodeKind, NODE_KIND_COUNT, type NodeKindId } from "./schema.ts";
 import { NodeView, createNodeView, createNumericNodeView, NUMERIC_NODE_KIND } from "./node.ts";
 import { cloneNode as cloneNodeInto } from "./clone.ts";
 import { writeSpan, writeNativeField, finishEdits, writeStringAt, writeNodeAt, writeExtraNodeAt, writeBoolAt, writeNumberAt, writeEnumAt } from "./writer.ts";
@@ -11,7 +11,7 @@ import { buildLiteralArena, fieldLocation, isWellFormed, newNode } from "./stora
 import { AstList, isList, listAt } from "./list.ts";
 import type { ListEntry } from "./list.ts";
 import { Field, fieldNames, initialFields, parserMeta, type FieldId } from "./protocol.ts";
-import { NONE, SPAN_SIZE } from "./layout.ts";
+import { FieldType, NONE, SPAN_SIZE } from "./layout.ts";
 import { PositionCache } from "./position.ts";
 
 // Keep the fixed wire stride local to the hot payload addressing code.
@@ -21,13 +21,13 @@ const MEMBER_KIND = NodeKind.MemberExpression;
 const MEMBER_NAME = Field.name;
 const IDENTIFIER_NAME_KIND = NodeKind.IdentifierName;
 const IDENTIFIER_NAME_STRING = inlineStringField(IDENTIFIER_NAME_KIND, MEMBER_NAME);
-function memberOffset(field: FieldId, type: "bool" | "node"): number {
+function memberOffset(field: FieldId, type: typeof FieldType.Bool | typeof FieldType.Node): number {
   const layout = nativeField(MEMBER_KIND, field);
   return layout && !layout[0] && layout[2] === type && !layout[3] ? layout[1] : -1;
 }
-const MEMBER_COMPUTED = memberOffset(Field.computed, "bool");
-const MEMBER_OPTIONAL = memberOffset(Field.optional, "bool");
-const MEMBER_PROPERTY = memberOffset(Field.property, "node");
+const MEMBER_COMPUTED = memberOffset(Field.computed, FieldType.Bool);
+const MEMBER_OPTIONAL = memberOffset(Field.optional, FieldType.Bool);
+const MEMBER_PROPERTY = memberOffset(Field.property, FieldType.Node);
 const MEMBER_INLINE = MEMBER_COMPUTED >= 0 && MEMBER_OPTIONAL >= 0 && MEMBER_PROPERTY >= 0;
 const LITERAL_KIND = NodeKind.StringLiteral;
 const PLAIN_LITERAL = layouts[LITERAL_KIND].extra === null && initialFields[LITERAL_KIND].length === 0 &&
@@ -281,7 +281,7 @@ export class AstView {
   _writeBoolAt(id: number, offset: number, value: unknown): void {
     writeBoolAt(this, id, offset, value);
   }
-  _writeNumberAt(id: number, offset: number, type: string, value: unknown): void {
+  _writeNumberAt(id: number, offset: number, type: FieldType, value: unknown): void {
     writeNumberAt(this, id, offset, type, value);
   }
   _writeEnumAt(id: number, offset: number, optional: boolean, table: readonly EnumValue[], value: unknown): void {
@@ -401,13 +401,12 @@ export class AstView {
     }
     return this.string(start, end) === expected;
   }
-  enumAt(offset: number, name: string, optional: boolean, view = this._view): import("./types.ts").EnumValue | null {
+  enumAt(offset: number, values: readonly EnumValue[], optional: boolean, view = this._view): EnumValue | null {
     const value = view.getUint8(offset);
     if (optional && value === 255) { return null; }
-    return this._enumValue(name, value);
+    return this._enumValue(values, value);
   }
-  _enumValue(name: string, value: number): import("./types.ts").EnumValue {
-    const values = enums[name];
+  _enumValue(values: readonly EnumValue[], value: number): EnumValue {
     if (value >= values.length) { throw new RangeError("Unknown AST enum value"); }
     return values[value];
   }
@@ -477,7 +476,7 @@ export class AstView {
     const inline = inlineNodeField(kind, childField);
     if (inline < 0) {
       const descriptor = nativeField(kind, childField);
-      if (descriptor?.[2] !== "node") { return false; }
+      if (descriptor?.[2] !== FieldType.Node) { return false; }
       const { offset, view } = fieldLocation(this, id, descriptor, kind);
       const child = this.childAt(id, offset, descriptor[3], view);
       return child !== NONE && this.#stringFieldEquals(child, this.kind(child), field, expected);
@@ -509,19 +508,19 @@ export class AstView {
   }
   #stringFieldEquals(id: number, kind: number, field: FieldId, expected: string): boolean {
     const descriptor = nativeField(kind, field);
-    if (descriptor?.[2] !== "string") { return false; }
+    if (descriptor?.[2] !== FieldType.String) { return false; }
     const { offset, view } = fieldLocation(this, id, descriptor, kind);
     return this.#stringAtEquals(offset, descriptor[3], view, expected);
   }
   ref(id: number, slot: number, allowMissing = false): number {
     const field = this.fieldOffset(id, slot);
     if (!field) { return NONE; }
-    if (field.type !== "node") { throw new TypeError("Expected a node reference"); }
+    if (field.type !== FieldType.Node) { throw new TypeError("Expected a node reference"); }
     return this.childAt(id, field.offset, field.optional || allowMissing, field.view);
   }
   range(id: number, slot: number): [number, number] {
     const field = this.fieldOffset(id, slot);
-    if (!field || field.type !== "list")
+    if (!field || field.type !== FieldType.List)
       { throw new TypeError("Expected an AST list"); }
     const start = field.view.getUint32(field.offset, true),
       end = field.view.getUint32(field.offset + 4, true);
@@ -547,32 +546,32 @@ export class AstView {
   _valueAt(id: number, field: number, descriptor: FieldDescriptor, kind: number): unknown {
     const type = descriptor[2], optional = descriptor[3];
     if (descriptor[0] === 2) {
-      const raw = (this._flagsAt(id) >> descriptor[1]) & descriptor[4]!;
-      if (type === "bool") { return raw !== 0; }
-      if (type.startsWith("enum:")) { return this._enumValue(type.slice(5), raw); }
+      const raw = (this._flagsAt(id) >> descriptor[1]) & descriptor[5]!;
+      if (type === FieldType.Bool) { return raw !== 0; }
+      if (type === FieldType.Enum) { return this._enumValue(descriptor[4]!, raw); }
       throw new RangeError(`Unsupported AST flags field ${type}`);
     }
     const { view, offset } = fieldLocation(this, id, descriptor, kind);
-    if (type === "node") { return this._childViewAt(offset, optional, view); }
-    if (type === "list") { return this.list(id, field); }
-    if (type === "string") { return this.stringAt(offset, optional, view); }
-    if (type.startsWith("enum:")) { return this.enumAt(offset, type.slice(5), optional, view); }
+    if (type === FieldType.Node) { return this._childViewAt(offset, optional, view); }
+    if (type === FieldType.List) { return this.list(id, field); }
+    if (type === FieldType.String) { return this.stringAt(offset, optional, view); }
+    if (type === FieldType.Enum) { return this.enumAt(offset, descriptor[4]!, optional, view); }
     switch (type) {
-      case "bool":
+      case FieldType.Bool:
         return view.getUint8(offset) !== 0;
-      case "u8":
+      case FieldType.U8:
         return view.getUint8(offset);
-      case "i8":
+      case FieldType.I8:
         return view.getInt8(offset);
-      case "u16":
+      case FieldType.U16:
         return view.getUint16(offset, true);
-      case "i16":
+      case FieldType.I16:
         return view.getInt16(offset, true);
-      case "u32":
+      case FieldType.U32:
         return view.getUint32(offset, true);
-      case "i32":
+      case FieldType.I32:
         return view.getInt32(offset, true);
-      case "f64":
+      case FieldType.F64:
         return view.getFloat64(offset, true);
       default:
         throw new RangeError(`Unsupported AST field ${type}`);
@@ -654,7 +653,7 @@ export class AstView {
   }
   bytesForString(id: number, slot: FieldId) {
     const field = this.fieldOffset(id, slot);
-    if (!field || field.type !== "string")
+    if (!field || field.type !== FieldType.String)
       { throw new TypeError("Field is not a native AST string"); }
     const start = field.view.getUint32(field.offset, true),
       end = field.view.getUint32(field.offset + 4, true);

@@ -2,6 +2,7 @@
 import { Field, type FieldId } from './protocol.ts';
 import type { AstView } from './index.ts';
 import { writeKind } from './storage.ts';
+import { FieldType } from './layout.ts';
 import type { NodeField, FieldInput } from './types.ts';
 import { enums, NodeKind, type NodeKindId } from './schema.ts';
 export class NodeView {
@@ -109,21 +110,21 @@ export class NodeView {
     const kind = this.#kind;
     switch (kind) {
       case 149:
-        return (ast._enumValue("Accessibility", ((ast._flagsAt(this.#id) >> 2) & 3))) as NodeField<"accessibility">;
+        return (ast._enumValue(enums.Accessibility, ((ast._flagsAt(this.#id) >> 2) & 3))) as NodeField<"accessibility">;
       case 49:
       case 88:
       {
         const row = ast.row(this.#id);
         const offset = ast._payloadAt(this.#id, row);
         const view = row === -1 ? ast._view : ast._arena!.view!;
-        return (ast.enumAt(offset + 0, "Accessibility", false, view)) as NodeField<"accessibility">;
+        return (ast.enumAt(offset + 0, enums.Accessibility, false, view)) as NodeField<"accessibility">;
       }
       case 50:
       {
         const row = ast.row(this.#id);
         const offset = ast._payloadAt(this.#id, row);
         const view = row === -1 ? ast._view : ast._arena!.view!;
-        return (ast.enumAt(offset + 1, "Accessibility", false, view)) as NodeField<"accessibility">;
+        return (ast.enumAt(offset + 1, enums.Accessibility, false, view)) as NodeField<"accessibility">;
       }
       default: return ast.value(this.#id, Field.accessibility, kind) as NodeField<"accessibility">;
     }
@@ -416,7 +417,7 @@ export class NodeView {
     const kind = this.#kind;
     switch (kind) {
       case 47:
-        return (ast._enumValue("ClassType", (ast._flagsAt(this.#id) & 1))) as NodeField<"classType">;
+        return (ast._enumValue(enums.ClassType, (ast._flagsAt(this.#id) & 1))) as NodeField<"classType">;
       default: return ast.value(this.#id, Field.classType, kind) as NodeField<"classType">;
     }
   }
@@ -718,7 +719,7 @@ export class NodeView {
       case 82:
       case 84:
       case 85:
-        return (ast._enumValue("ImportOrExportKind", (ast._flagsAt(this.#id) & 1))) as NodeField<"exportKind">;
+        return (ast._enumValue(enums.ImportOrExportKind, (ast._flagsAt(this.#id) & 1))) as NodeField<"exportKind">;
       default: return ast.value(this.#id, Field.exportKind, kind) as NodeField<"exportKind">;
     }
   }
@@ -922,7 +923,7 @@ export class NodeView {
     const kind = this.#kind;
     switch (kind) {
       case 52:
-        return (ast._enumValue("FunctionType", (ast._flagsAt(this.#id) & 1))) as NodeField<"functionType">;
+        return (ast._enumValue(enums.FunctionType, (ast._flagsAt(this.#id) & 1))) as NodeField<"functionType">;
       default: return ast.value(this.#id, Field.functionType, kind) as NodeField<"functionType">;
     }
   }
@@ -1041,7 +1042,7 @@ export class NodeView {
       case 77:
       case 78:
       case 158:
-        return (ast._enumValue("ImportOrExportKind", (ast._flagsAt(this.#id) & 1))) as NodeField<"importKind">;
+        return (ast._enumValue(enums.ImportOrExportKind, (ast._flagsAt(this.#id) & 1))) as NodeField<"importKind">;
       default: return ast.value(this.#id, Field.importKind, kind) as NodeField<"importKind">;
     }
   }
@@ -1234,18 +1235,18 @@ export class NodeView {
     const kind = this.#kind;
     switch (kind) {
       case 58:
-        return (ast._enumValue("FormalParameterKind", (ast._flagsAt(this.#id) & 3))) as NodeField<"kind">;
+        return (ast._enumValue(enums.FormalParameterKind, (ast._flagsAt(this.#id) & 3))) as NodeField<"kind">;
       case 49:
       case 88:
-        return (ast._enumValue("MethodDefinitionKind", (ast._flagsAt(this.#id) & 3))) as NodeField<"kind">;
+        return (ast._enumValue(enums.MethodDefinitionKind, (ast._flagsAt(this.#id) & 3))) as NodeField<"kind">;
       case 64:
-        return (ast._enumValue("PropertyKind", (ast._flagsAt(this.#id) & 3))) as NodeField<"kind">;
+        return (ast._enumValue(enums.PropertyKind, (ast._flagsAt(this.#id) & 3))) as NodeField<"kind">;
       case 134:
-        return (ast._enumValue("TsMethodSignatureKind", (ast._flagsAt(this.#id) & 3))) as NodeField<"kind">;
+        return (ast._enumValue(enums.TsMethodSignatureKind, (ast._flagsAt(this.#id) & 3))) as NodeField<"kind">;
       case 146:
-        return (ast._enumValue("TsModuleDeclarationKind", (ast._flagsAt(this.#id) & 1))) as NodeField<"kind">;
+        return (ast._enumValue(enums.TsModuleDeclarationKind, (ast._flagsAt(this.#id) & 1))) as NodeField<"kind">;
       case 27:
-        return (ast._enumValue("VariableKind", (ast._flagsAt(this.#id) & 7))) as NodeField<"kind">;
+        return (ast._enumValue(enums.VariableKind, (ast._flagsAt(this.#id) & 7))) as NodeField<"kind">;
       default: return ast.value(this.#id, Field.kind, kind) as NodeField<"kind">;
     }
   }
@@ -1644,17 +1645,17 @@ export class NodeView {
     const kind = this.#kind;
     switch (kind) {
       case 26:
-        return (ast._enumValue("AssignmentOperator", (ast._flagsAt(this.#id) & 15))) as NodeField<"operator">;
+        return (ast._enumValue(enums.AssignmentOperator, (ast._flagsAt(this.#id) & 15))) as NodeField<"operator">;
       case 21:
-        return (ast._enumValue("BinaryOperator", (ast._flagsAt(this.#id) & 31))) as NodeField<"operator">;
+        return (ast._enumValue(enums.BinaryOperator, (ast._flagsAt(this.#id) & 31))) as NodeField<"operator">;
       case 22:
-        return (ast._enumValue("LogicalOperator", (ast._flagsAt(this.#id) & 3))) as NodeField<"operator">;
+        return (ast._enumValue(enums.LogicalOperator, (ast._flagsAt(this.#id) & 3))) as NodeField<"operator">;
       case 126:
-        return (ast._enumValue("TsTypeOperatorKind", (ast._flagsAt(this.#id) & 3))) as NodeField<"operator">;
+        return (ast._enumValue(enums.TsTypeOperatorKind, (ast._flagsAt(this.#id) & 3))) as NodeField<"operator">;
       case 24:
-        return (ast._enumValue("UnaryOperator", (ast._flagsAt(this.#id) & 7))) as NodeField<"operator">;
+        return (ast._enumValue(enums.UnaryOperator, (ast._flagsAt(this.#id) & 7))) as NodeField<"operator">;
       case 25:
-        return (ast._enumValue("UpdateOperator", (ast._flagsAt(this.#id) & 1))) as NodeField<"operator">;
+        return (ast._enumValue(enums.UpdateOperator, (ast._flagsAt(this.#id) & 1))) as NodeField<"operator">;
       default: return ast.value(this.#id, Field.operator, kind) as NodeField<"operator">;
     }
   }
@@ -1678,7 +1679,7 @@ export class NodeView {
       case 116:
         return ((ast._flagsAt(this.#id) & 1) !== 0) as NodeField<"optional">;
       case 132:
-        return (ast._enumValue("TsMappedTypeModifier", (ast._flagsAt(this.#id) & 3))) as NodeField<"optional">;
+        return (ast._enumValue(enums.TsMappedTypeModifier, (ast._flagsAt(this.#id) & 3))) as NodeField<"optional">;
       default: return ast.value(this.#id, Field.optional, kind) as NodeField<"optional">;
     }
   }
@@ -1869,9 +1870,9 @@ export class NodeView {
     const view = row === -1 ? ast._view : ast._arena!.view!;
     switch (kind) {
       case 76:
-        return (this.#id >= ast.nodeCount || view.getUint32(offset + 4, true) >= ast._extraCount ? ast.value(this.#id, Field.phase, kind) : ast.enumAt(ast.extraOffset(offset, 4, 1), "ImportPhase", true, view)) as NodeField<"phase">;
+        return (this.#id >= ast.nodeCount || view.getUint32(offset + 4, true) >= ast._extraCount ? ast.value(this.#id, Field.phase, kind) : ast.enumAt(ast.extraOffset(offset, 4, 1), enums.ImportPhase, true, view)) as NodeField<"phase">;
       case 77:
-        return (this.#id >= ast.nodeCount || view.getUint32(offset + 4, true) >= ast._extraCount ? ast.value(this.#id, Field.phase, kind) : ast.enumAt(ast.extraOffset(offset, 4, 4), "ImportPhase", true, view)) as NodeField<"phase">;
+        return (this.#id >= ast.nodeCount || view.getUint32(offset + 4, true) >= ast._extraCount ? ast.value(this.#id, Field.phase, kind) : ast.enumAt(ast.extraOffset(offset, 4, 4), enums.ImportPhase, true, view)) as NodeField<"phase">;
       default: return ast.value(this.#id, Field.phase, kind) as NodeField<"phase">;
     }
   }
@@ -2029,7 +2030,7 @@ export class NodeView {
       case 137:
         return ((ast._flagsAt(this.#id) & 1) !== 0) as NodeField<"readonly">;
       case 132:
-        return (ast._enumValue("TsMappedTypeModifier", ((ast._flagsAt(this.#id) >> 2) & 3))) as NodeField<"readonly">;
+        return (ast._enumValue(enums.TsMappedTypeModifier, ((ast._flagsAt(this.#id) >> 2) & 3))) as NodeField<"readonly">;
       default: return ast.value(this.#id, Field.readonly, kind) as NodeField<"readonly">;
     }
   }

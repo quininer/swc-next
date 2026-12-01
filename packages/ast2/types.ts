@@ -3,6 +3,7 @@ import type { Node } from "./native-types.d.ts";
 import type { NodeView } from "./node.ts";
 import type { AstView } from "./index.ts";
 import type { AstList, ListEntry } from "./list.ts";
+import type { FieldType } from "./layout.ts";
 import type { FieldId } from "./protocol.ts";
 import type { NodeKindId } from "./schema.ts";
 
@@ -13,24 +14,12 @@ export interface AstMeta {
 
 export type BufferInput = ArrayBuffer | ArrayBufferView;
 export type EnumValue = string;
-export type FieldType =
-  | "node"
-  | "list"
-  | "string"
-  | "bool"
-  | "u8"
-  | "i8"
-  | "u16"
-  | "i16"
-  | "u32"
-  | "i32"
-  | "f64"
-  | `enum:${string}`;
 export type FieldDescriptor = readonly [
   location: 0 | 1 | 2,
   offset: number,
   type: FieldType,
   optional: boolean,
+  values?: readonly EnumValue[],
   mask?: number,
 ];
 export interface NodeLayout {

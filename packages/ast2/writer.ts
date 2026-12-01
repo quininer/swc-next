@@ -3,10 +3,10 @@ import type { AstMeta, EnumValue, FieldDescriptor, NodeDescriptor } from "./type
 import { AstList, ListEdit, isList, listAt } from "./list.ts";
 import type { ListInput } from "./list.ts";
 import { NodeView } from "./node.ts";
-import { enums, nativeField, NodeKind } from "./schema.ts";
+import { nativeField, NodeKind } from "./schema.ts";
 import { setSpan, fieldLocation, ensureArena } from "./storage.ts";
 import { Field, languages, sourceTypes } from "./protocol.ts";
-import { NONE } from "./layout.ts";
+import { FieldType, NONE } from "./layout.ts";
 
 // Keep the fixed wire stride local to the hot payload addressing code.
 const PAYLOAD_SIZE = 8;
@@ -172,28 +172,28 @@ function directWrite(ast: AstView, id: number, kind: number, field: number, valu
   if (descriptor === undefined) { return false; }
   const type = descriptor[2], optional = descriptor[3];
   let encoded: number | string | null;
-  if (type === "node") {
+  if (type === FieldType.Node) {
     encoded = referenceId(ast, value);
-  } else if (type === "list") {
+  } else if (type === FieldType.List) {
     if (!isList(value)) { return false; }
     if (value instanceof ListEdit && value.source.ast === ast && value.source.owner === id && value.source.field === field)
       { spliceReferences(ast, id, field, value.start, value.removed, listIds(ast, value.inserted)); }
     else { storeReferences(ast, id, field, listIds(ast, value)); }
     return true;
-  } else if (type === "string") {
+  } else if (type === FieldType.String) {
     if (value == null && optional) { encoded = null; }
     else if (typeof value !== "string") { return false; }
     else { encoded = value; }
-  } else if (type.startsWith("enum:")) {
+  } else if (type === FieldType.Enum) {
     if (value == null && optional) { encoded = 255; }
     else {
-      encoded = enums[type.slice(5)].indexOf(value as EnumValue);
+      encoded = descriptor[4]!.indexOf(value as EnumValue);
       if (encoded < 0) { throw new TypeError("Invalid AST enum value"); }
     }
-  } else if (type === "bool") { encoded = value ? 1 : 0; }
+  } else if (type === FieldType.Bool) { encoded = value ? 1 : 0; }
   else {
     switch (type) {
-      case "u8": case "i8": case "u16": case "i16": case "u32": case "i32": case "f64":
+      case FieldType.U8: case FieldType.I8: case FieldType.U16: case FieldType.I16: case FieldType.U32: case FieldType.I32: case FieldType.F64:
         if (typeof value !== "number") { return false; }
         encoded = value;
         break;
@@ -201,32 +201,32 @@ function directWrite(ast: AstView, id: number, kind: number, field: number, valu
     }
   }
 
-  if (type === "string" && encoded !== null && ast.stringLength + (encoded as string).length * 3 >= NONE)
+  if (type === FieldType.String && encoded !== null && ast.stringLength + (encoded as string).length * 3 >= NONE)
     { throw new RangeError("AST string pool is too large"); }
-  if (type === "string") {
+  if (type === FieldType.String) {
     storeString(ast, id, kind, descriptor, encoded as string | null);
   } else if (descriptor[0] === 2) {
     const scalar = encoded as number;
     const { view, offset } = fieldLocation(ast, id, descriptor, kind);
-    const shift = descriptor[1], mask = descriptor[4]!;
+    const shift = descriptor[1], mask = descriptor[5]!;
     const current = view.getUint8(offset);
     view.setUint8(offset, (current & ~(mask << shift)) | ((scalar & mask) << shift));
   } else {
     const scalar = encoded as number;
     const { view, offset } = fieldLocation(ast, id, descriptor, kind);
-    if (type === "node" || type === "u32") { view.setUint32(offset, scalar, true); }
-    else if (type === "bool" || type === "u8" || type.startsWith("enum:")) { view.setUint8(offset, scalar); }
-    else if (type === "i8") { view.setInt8(offset, scalar); }
-    else if (type === "u16") { view.setUint16(offset, scalar, true); }
-    else if (type === "i16") { view.setInt16(offset, scalar, true); }
-    else if (type === "i32") { view.setInt32(offset, scalar, true); }
+    if (type === FieldType.Node || type === FieldType.U32) { view.setUint32(offset, scalar, true); }
+    else if (type === FieldType.Bool || type === FieldType.U8 || type === FieldType.Enum) { view.setUint8(offset, scalar); }
+    else if (type === FieldType.I8) { view.setInt8(offset, scalar); }
+    else if (type === FieldType.U16) { view.setUint16(offset, scalar, true); }
+    else if (type === FieldType.I16) { view.setInt16(offset, scalar, true); }
+    else if (type === FieldType.I32) { view.setInt32(offset, scalar, true); }
     else { view.setFloat64(offset, scalar, true); }
   }
   if (bump && kind === NodeKind.NumericLiteral && field === Field.value) {
     // Match the Rust value setter: an existing lexeme no longer describes the value.
     storeString(ast, id, kind, nativeField(kind, Field.raw)!, null);
   }
-  if (bump && type === "node") {
+  if (bump && type === FieldType.Node) {
     ast._listVersion++;
   }
   committed(ast, bump);
@@ -288,18 +288,18 @@ export function writeBoolAt(ast: AstView, id: number, offset: number, value: unk
 }
 
 /** Write a number at a constant payload offset. */
-export function writeNumberAt(ast: AstView, id: number, offset: number, type: string, value: unknown): void {
+export function writeNumberAt(ast: AstView, id: number, offset: number, type: FieldType, value: unknown): void {
   if (typeof value !== "number") { throw new TypeError("Field cannot be assigned directly"); }
   const row = ast.row(id);
   const view = row === -1 ? ast._view : ast._arena!.view!;
   const at = (row === -1 ? ast._payloads + id * PAYLOAD_SIZE : row + 16) + offset;
   switch (type) {
-    case "u8": view.setUint8(at, value); break;
-    case "i8": view.setInt8(at, value); break;
-    case "u16": view.setUint16(at, value, true); break;
-    case "i16": view.setInt16(at, value, true); break;
-    case "u32": view.setUint32(at, value, true); break;
-    case "i32": view.setInt32(at, value, true); break;
+    case FieldType.U8: view.setUint8(at, value); break;
+    case FieldType.I8: view.setInt8(at, value); break;
+    case FieldType.U16: view.setUint16(at, value, true); break;
+    case FieldType.I16: view.setInt16(at, value, true); break;
+    case FieldType.U32: view.setUint32(at, value, true); break;
+    case FieldType.I32: view.setInt32(at, value, true); break;
     default: view.setFloat64(at, value, true); break;
   }
   committed(ast);

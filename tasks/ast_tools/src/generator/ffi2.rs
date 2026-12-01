@@ -44,7 +44,7 @@ type WriteGroup<'a> = (
 
 pub fn ffi2(schema: &Schema) -> Vec<RawOutput> {
     let mut metadata = String::from(
-        "import type { FieldDescriptor, NodeLayout, EnumValue } from \"./types.ts\";\nimport { Field, FIELD_COUNT } from \"./protocol.ts\";\nexport const layouts: readonly NodeLayout[] = [\n",
+        "import type { FieldDescriptor, NodeLayout, EnumValue } from \"./types.ts\";\nimport { FieldType } from \"./layout.ts\";\nimport { Field, FIELD_COUNT } from \"./protocol.ts\";\nexport const layouts: readonly NodeLayout[] = [\n",
     );
     let mut descriptors = String::from(
         "export const fieldDescriptors: readonly (FieldDescriptor | undefined)[] = [\n  undefined,\n",
@@ -92,11 +92,22 @@ pub fn ffi2(schema: &Schema) -> Vec<RawOutput> {
             checks.extend(validate_field(field.type_id, validator_field, schema));
             let name = field_name(&field.name);
             let location = ast.layout.fields[index];
-            let desc = descriptor(field.type_id, schema);
+            let (encoding, optional) = field_encoding(field.type_id, schema);
+            let desc = if let Some(name) = encoding.strip_prefix("enum:") {
+                format!("FieldType.Enum, {optional}, enums.{name}")
+            } else {
+                format!("FieldType.{}, {optional}", encoding.to_case(Case::Pascal))
+            };
             let tuple = match location {
                 FieldLocation::Payload { offset, .. } => format!("[0, {offset}, {desc}]"),
                 FieldLocation::Extra { index } => format!("[1, {index}, {desc}]"),
-                FieldLocation::Flags { shift, mask } => format!("[2, {shift}, {desc}, {mask}]"),
+                FieldLocation::Flags { shift, mask } => {
+                    if encoding.starts_with("enum:") {
+                        format!("[2, {shift}, {desc}, {mask}]")
+                    } else {
+                        format!("[2, {shift}, {desc}, undefined, {mask}]")
+                    }
+                }
             };
             let next = descriptor_ids.len() + 1;
             let descriptor_id = *descriptor_ids.entry(tuple.clone()).or_insert(next);
@@ -105,10 +116,7 @@ pub fn ffi2(schema: &Schema) -> Vec<RawOutput> {
                 writeln!(descriptors, "  {tuple},").unwrap();
             }
             writeln!(metadata, "    [Field.{name}, {descriptor_id}],").unwrap();
-            if name == "source"
-                && desc.starts_with("\"node\",")
-                && field.attrs.invalidates.is_empty()
-            {
+            if name == "source" && encoding == "node" && field.attrs.invalidates.is_empty() {
                 let (extra, offset) = match location {
                     FieldLocation::Payload { offset, .. } => (false, offset),
                     FieldLocation::Extra { index } => (true, index),
@@ -123,9 +131,6 @@ pub fn ffi2(schema: &Schema) -> Vec<RawOutput> {
             if let FieldLocation::Payload { offset, .. } = location
                 && field.attrs.invalidates.is_empty()
             {
-                let mut parts = desc.split(',');
-                let ty = parts.next().unwrap().trim().trim_matches('"').to_string();
-                let optional = parts.next().unwrap().trim() == "true";
                 write_fields
                     .entry(name.clone())
                     .or_default()
@@ -133,7 +138,7 @@ pub fn ffi2(schema: &Schema) -> Vec<RawOutput> {
                         kind,
                         offset,
                         optional,
-                        ty,
+                        ty: encoding,
                     });
             }
             if let Some(expression) = fast_field_expression(
@@ -203,7 +208,7 @@ const nativeFieldTable = new Uint16Array(layouts.length * FIELD_COUNT);
 for (let kind = 0; kind < layouts.length; kind++) {
   for (const [field, descriptor] of layouts[kind].fields) {
     const [extra, offset, type, optional] = fieldDescriptors[descriptor]!;
-    const tag = !extra && offset < 16 ? type === "node" ? 1 : type === "string" ? 2 : 0 : 0;
+    const tag = !extra && offset < 16 ? type === FieldType.Node ? 1 : type === FieldType.String ? 2 : 0 : 0;
     const inline = tag === 0 ? 0 : (tag << 5) | (optional ? 16 : 0) | offset;
     nativeFieldTable[kind * FIELD_COUNT + field] = descriptor | (inline << 8);
   }
@@ -238,7 +243,7 @@ export function inlineStringField(kind: number, field: number): number {
         "export const nativeExtraCounts: readonly number[] = {extra_counts:?};"
     )
     .unwrap();
-    metadata.push_str("export const enums: Readonly<Record<string, readonly EnumValue[]>> = {\n");
+    let mut enum_tables = String::from("export const enums = {\n");
     for enumeration in &schema.scalar_enums {
         let name = &enumeration.name;
         let variants = enumeration
@@ -246,9 +251,9 @@ export function inlineStringField(kind: number, field: number): number {
             .iter()
             .map(|variant| variant.name.as_str())
             .collect::<Vec<_>>();
-        writeln!(metadata, "  {name}: {variants:?},").unwrap();
+        writeln!(enum_tables, "  {name}: {variants:?},").unwrap();
     }
-    metadata.push_str("};\n");
+    enum_tables.push_str("} satisfies Readonly<Record<string, readonly EnumValue[]>>;\n");
     let names = schema
         .types
         .iter()
@@ -268,6 +273,7 @@ export function inlineStringField(kind: number, field: number): number {
 import { Field, type FieldId } from './protocol.ts';
 import type { AstView } from './index.ts';
 import { writeKind } from './storage.ts';
+import { FieldType } from './layout.ts';
 "#,
     );
     node_js.push_str("import type { NodeField, FieldInput } from './types.ts';\n");
@@ -451,8 +457,9 @@ import { writeKind } from './storage.ts';
                 "writeNodeAt" => format!("ast._writeNodeAt(id, {}, value)", field.offset),
                 "writeBoolAt" => format!("ast._writeBoolAt(id, {}, value)", field.offset),
                 "writeNumberAt" => format!(
-                    "ast._writeNumberAt(id, {}, {:?}, value)",
-                    field.offset, field.ty
+                    "ast._writeNumberAt(id, {}, FieldType.{}, value)",
+                    field.offset,
+                    field.ty.to_case(Case::Pascal)
                 ),
                 "writeEnumAt" => format!(
                     "ast._writeEnumAt(id, {}, {}, enums.{}, value)",
@@ -481,7 +488,8 @@ import { writeKind } from './storage.ts';
     let at = metadata
         .find("export const layouts")
         .expect("layouts header");
-    metadata.insert_str(at, &descriptors);
+    enum_tables.push_str(&descriptors);
+    metadata.insert_str(at, &enum_tables);
     metadata.insert_str(0, "// Generated by tasks/ast_tools. Do not edit.\n");
     let rust = RustOutput {
         path: "crates/swc_ecma_ast/src/ffi2/schema.rs".into(),
@@ -576,7 +584,7 @@ fn validate_field(id: TypeId, field: TokenStream, schema: &Schema) -> TokenStrea
     }
 }
 
-fn descriptor(id: TypeId, schema: &Schema) -> String {
+fn field_encoding(id: TypeId, schema: &Schema) -> (String, bool) {
     let mut optional = false;
     let mut ty = &schema.types[id];
     if let AstType::Option(option) = ty {
@@ -606,7 +614,7 @@ fn descriptor(id: TypeId, schema: &Schema) -> String {
         },
         _ => unreachable!(),
     };
-    format!("{name:?}, {optional}")
+    (name, optional)
 }
 
 fn fast_field_expression(
@@ -616,10 +624,8 @@ fn fast_field_expression(
     name: &str,
     schema: &Schema,
 ) -> Option<String> {
-    let descriptor = descriptor(id, schema);
-    let (encoding, tail) = descriptor.split_once(", ").unwrap();
-    let optional = tail.split(',').next().unwrap();
-    let encoding = encoding.trim_matches('"');
+    let (encoding, optional) = field_encoding(id, schema);
+    let encoding = encoding.as_str();
     if encoding == "list" {
         return None;
     }
@@ -632,7 +638,7 @@ fn fast_field_expression(
         return match encoding {
             "bool" => Some(format!("{raw} !== 0")),
             value if value.starts_with("enum:") => {
-                Some(format!("ast._enumValue({:?}, {raw})", &value[5..]))
+                Some(format!("ast._enumValue(enums.{}, {raw})", &value[5..]))
             }
             _ => None,
         };
@@ -667,7 +673,10 @@ fn fast_field_expression(
         "node" => format!("ast._childViewAt({address}, {optional}, view)"),
         "string" => format!("ast.stringAt({address}, {optional}, view)"),
         value if value.starts_with("enum:") => {
-            format!("ast.enumAt({address}, {:?}, {optional}, view)", &value[5..])
+            format!(
+                "ast.enumAt({address}, enums.{}, {optional}, view)",
+                &value[5..]
+            )
         }
         _ => return None,
     };

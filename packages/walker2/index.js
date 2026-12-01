@@ -15,7 +15,7 @@
 import { NodeView } from "@swc-next/ast2";
 import { visitorKeys } from "./visitor-keys.js";
 import { childVisitors } from "./child-visitors.js";
-import { NONE, fieldNames, layouts, nativeField } from "@swc-next/ast2/internal";
+import { FieldType, NONE, fieldNames, layouts, nativeField } from "@swc-next/ast2/internal";
 import { compile, assertNode, assertSync, HAS_HOOK, SKIP, REMOVED, REPLACED } from "./hook-compiler.js";
 
 export { visitorKeys, NONE };
@@ -31,13 +31,13 @@ const SLOT_SHIFT = 17;
 
 function childDescriptor(kind, field) {
   const desc = nativeField(kind, field);
-  if (desc === undefined || (desc[2] !== "node" && desc[2] !== "list")) { return -1; }
+  if (desc === undefined || (desc[2] !== FieldType.Node && desc[2] !== FieldType.List)) { return -1; }
   const pointer = desc[0] ? layouts[kind].extra + 1 : 0;
   const slot = desc[1];
   if (field > FIELD_MASK || pointer > POINTER_MASK || slot >= (1 << (31 - SLOT_SHIFT))) {
     throw new RangeError("Native child descriptor exceeds its encoding");
   }
-  return field | (desc[3] ? OPTIONAL_CHILD : 0) | (desc[2] === "list" ? LIST_CHILD : 0) |
+  return field | (desc[3] ? OPTIONAL_CHILD : 0) | (desc[2] === FieldType.List ? LIST_CHILD : 0) |
     (pointer << POINTER_SHIFT) | (slot << SLOT_SHIFT);
 }
 

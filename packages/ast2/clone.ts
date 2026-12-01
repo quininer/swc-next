@@ -3,7 +3,7 @@ import { fieldDescriptors, layouts } from "./schema.ts";
 import { NodeView } from "./node.ts";
 import { fieldLocation, newNodeRaw } from "./storage.ts";
 import { writeNativeFieldAt, writeNodeIdAt, writeReferencesAt } from "./writer.ts";
-import { NONE } from "./layout.ts";
+import { FieldType, NONE } from "./layout.ts";
 
 /**
  * Deep-clone a native node from `source` into `dest`.
@@ -37,13 +37,13 @@ function cloneNodeAt(dest: AstView, sourceAst: AstView, sourceId: number, kind: 
   );
   for (const [field, descriptorId] of layouts[kind].fields) {
     const descriptor = fieldDescriptors[descriptorId]!, type = descriptor[2];
-    if (type === "node") {
+    if (type === FieldType.Node) {
       const { view, offset } = fieldLocation(sourceAst, sourceId, descriptor, kind);
       const childId = sourceAst.childAt(sourceId, offset, descriptor[3], view);
       const child = childId === NONE
         ? NONE : cloneNodeAt(dest, sourceAst, childId, sourceAst._kindAt(childId), preserveSpans);
       writeNodeIdAt(dest, targetId, kind, descriptor, child);
-    } else if (type === "list") {
+    } else if (type === FieldType.List) {
       const { view, offset } = fieldLocation(sourceAst, sourceId, descriptor, kind);
       const start = view.getUint32(offset, true), end = view.getUint32(offset + 4, true);
       if (start > end || end > sourceAst.extraDataCount) { throw new RangeError("AST list out of bounds"); }
