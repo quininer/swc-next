@@ -21,6 +21,16 @@ pub use v1::transform_js as transform_js_v1;
 #[cfg(feature = "js_transformer_v2")]
 #[doc(hidden)]
 pub use v2::transform_js as transform_js_v2;
+#[cfg(feature = "js_transformer_v2")]
+#[doc(hidden)]
+pub use v2::transform_js_with_ast as transform_js_v2_with_ast;
+#[cfg(all(
+    feature = "js_transformer_v2",
+    feature = "wasm_plugin",
+    not(target_family = "wasm"),
+    target_endian = "little"
+))]
+pub use v2::transform_js_with_plugins as transform_js_v2_with_plugins;
 
 /// JavaScript and TypeScript transform options.
 #[cfg_attr(feature = "bridge", bridge(object, js_name = "TransformerConfig"))]

@@ -1,5 +1,5 @@
 use swc_next_allocator::Allocator;
-use swc_next_ecma_ast::{Diagnostic, Lang, SourceType};
+use swc_next_ecma_ast::{AstCtx, Diagnostic, Lang, SourceType};
 use swc_next_ecma_codegen::{Options as GeneratorOptions, generate};
 use swc_next_ecma_parser::{NoTokenParserConfig, Options as ParserOptions, Parser};
 use swc_next_ecma_semantic::{AnalyzeOptions, SyntaxChecks, analyze};
@@ -66,6 +66,39 @@ pub fn transform_js<const TRANSFORM: bool>(
     source: &str,
     options: JsTransformApiOptions,
 ) -> JsOutput {
+    transform_js_with_ast::<TRANSFORM>(source, options, |_| Ok(()))
+}
+
+/// Run the plugins in order after parsing and before native transformation.
+/// A plugin failure stops the pipeline and is reported as a diagnostic.
+#[cfg(all(
+    feature = "wasm_plugin",
+    not(target_family = "wasm"),
+    target_endian = "little"
+))]
+pub fn transform_js_with_plugins<const TRANSFORM: bool>(
+    source: &str,
+    options: JsTransformApiOptions,
+    plugins: &mut [crate::js::wasm_plugin::WasmPlugin],
+) -> JsOutput {
+    transform_js_with_ast::<TRANSFORM>(source, options, |ast| {
+        for plugin in plugins {
+            plugin.transform(ast).map_err(|error| Diagnostic {
+                message: format!("Wasm plugin failed: {error:#}").into(),
+                ..Diagnostic::error("", swc_next_ecma_ast::DUMMY_SP)
+            })?;
+        }
+        Ok(())
+    })
+}
+
+/// Run an AST callback after parsing and before native transformation.
+/// A callback failure stops the pipeline and is reported as a diagnostic.
+pub fn transform_js_with_ast<const TRANSFORM: bool>(
+    source: &str,
+    options: JsTransformApiOptions,
+    run_plugins: impl FnOnce(&mut AstCtx<'_>) -> Result<(), Diagnostic>,
+) -> JsOutput {
     let mut output = JsOutput::default();
 
     // ======================= Options =======================
@@ -117,6 +150,11 @@ pub fn transform_js<const TRANSFORM: bool>(
         }
         parsed.ast
     };
+
+    if let Err(diagnostic) = run_plugins(&mut ast) {
+        output.diagnostics.push(diagnostic);
+        return output;
+    }
 
     // ======================= Normalize =======================
     if TRANSFORM {

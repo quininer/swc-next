@@ -1,6 +1,6 @@
 use std::marker::PhantomData;
 
-use crate::{Ast, AstNode, ExtraDataId, ExtraDataUnit, NodeId};
+use crate::{Ast, AstNode, ExtraDataId, NodeId};
 
 use super::sealed::SubRangeNode as SealedSubRangeNode;
 
@@ -47,7 +47,7 @@ impl<T: AstNode> SubRangeNode for Option<T> {
 
 /// A typed range of values in the AST extra-data arena.
 ///
-/// It only contains the start and end of the range in [crate::ast_list::NodeList].
+/// It contains the start and end indices in the AST extra-data table.
 #[repr(C)]
 #[derive(Debug, Hash)]
 pub struct SubRange<T> {
@@ -71,6 +71,21 @@ impl<T> SubRange<T> {
             end,
             _phantom: PhantomData,
         }
+    }
+
+    #[doc(hidden)]
+    #[inline]
+    pub fn raw_bounds(self) -> (ExtraDataId, ExtraDataId) {
+        (self.start, self.end)
+    }
+
+    /// # Safety
+    ///
+    /// These bounds must identify a valid range of `T` in the AST that uses it.
+    #[doc(hidden)]
+    #[inline]
+    pub unsafe fn from_raw_bounds(start: ExtraDataId, end: ExtraDataId) -> Self {
+        Self::new(start, end)
     }
 
     pub fn empty() -> Self {
@@ -166,8 +181,7 @@ impl<T: SubRangeNode> SubRange<T> {
     pub fn replace_slot<'a>(self, ast: &mut Ast<'a>, at: NodeExtraDataId<T>, new: T) {
         // SAFETY: A typed sub-range index identifies a slot assigned to `T`.
         unsafe {
-            *ast.extra_data.get_unchecked_mut(at.inner) =
-                ExtraDataUnit::from_raw_node_id(new.into_raw_node_id());
+            ast.write_list_slot(at.inner, new.into_raw_node_id());
         };
     }
 
@@ -233,7 +247,7 @@ pub struct NodeExtraDataId<T> {
 impl<'a> Ast<'a> {
     pub fn get_node_in_sub_range<T: SubRangeNode>(&self, id: NodeExtraDataId<T>) -> T {
         // SAFETY: A typed sub-range index identifies a slot containing `T`.
-        unsafe { T::from_raw_node_id(self.extra_data.get_unchecked(id.inner).optional_node_id) }
+        unsafe { T::from_raw_node_id(self.read_list_slot(id.inner)) }
     }
 }
 

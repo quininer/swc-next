@@ -58,6 +58,19 @@ pub fn ast_builder(schema: &Schema) -> RawOutput {
     .into()
 }
 
+pub(super) fn enum_builders(schema: &Schema) -> impl Iterator<Item = TokenStream> + '_ {
+    schema.types.iter().filter_map(|ty| {
+        let AstType::Enum(ast) = ty else {
+            return None;
+        };
+        let mut context = RecursiveEnumContext {
+            ret_ty: format_ident!("{}", ast.name).to_token_stream(),
+            ..Default::default()
+        };
+        Some(generate_build_function_for_enum(ast, schema, &mut context))
+    })
+}
+
 fn generate_build_function_for_struct(ast: &AstStruct, schema: &Schema) -> TokenStream {
     let fn_name = safe_ident(&ast.name.to_case(Case::Snake));
     let ret_ty = format_ident!("{}", ast.name);

@@ -10,9 +10,13 @@ pub mod ffi;
 pub mod ffi2;
 mod node_id;
 mod semantic;
+mod span;
+mod string_handle;
 mod strings;
 mod syntax;
 mod visit;
+#[cfg(all(feature = "wasm_plugin", target_endian = "little"))]
+pub mod wasm_plugin;
 
 mod generated {
     mod ast_builder;
@@ -40,7 +44,8 @@ pub use generated::ast_node::*;
 pub use generated::ast_visitor::*;
 pub use node_id::{AstNode, ExtraDataId, NodeId, SubRange};
 pub use semantic::{ReferenceId, ScopeId, SymbolId};
-pub use strings::{AstUtf8, AstWtf8};
+pub use span::{DUMMY_SP, Span};
+pub use string_handle::{AstUtf8, AstWtf8};
 pub use syntax::*;
 pub use visit::{TraverseAction, TraverseCtx, TraverseMutCtx};
 
@@ -201,19 +206,18 @@ impl<'a> Ast<'a> {
     #[inline]
     pub unsafe fn replace_data<Old: AstNode, New: AstNode>(&mut self, old: Old, new: New) -> New {
         let old = old.node_id();
-        let new = new.node_id();
+        unsafe {
+            self.replace_node_data(old, new.node_id());
+            New::from_node_id_unchecked(old)
+        }
+    }
+
+    #[inline]
+    unsafe fn replace_node_data(&mut self, old: NodeId, new: NodeId) {
         assert_ne!(old, new);
         assert_eq!(new.index() + 1, self.nodes.len());
-
-        let span = *self.nodes.span(new);
-        let kind = *self.nodes.kind(new);
-        let data = *self.nodes.data(new);
-        *self.nodes.span_mut(old) = span;
-        *self.nodes.kind_mut(old) = kind;
-        *self.nodes.data_mut(old) = data;
+        unsafe { self.set_data(old, new) };
         self.nodes.truncate(new.index());
-
-        unsafe { New::from_node_id_unchecked(old) }
     }
 
     #[inline]
@@ -354,6 +358,31 @@ impl<'a> Ast<'a> {
     pub fn span(&self, node_id: NodeId) -> Span {
         *self.nodes.span(node_id)
     }
+
+    #[inline]
+    unsafe fn node_kind_unchecked(&self, node: NodeId) -> NodeKind {
+        unsafe { *self.nodes.kind_unchecked(node) }
+    }
+
+    #[inline]
+    unsafe fn span_unchecked(&self, node: NodeId) -> Span {
+        unsafe { *self.nodes.span_unchecked(node) }
+    }
+
+    #[inline]
+    unsafe fn set_span_unchecked(&mut self, node: NodeId, span: Span) {
+        unsafe { *self.nodes.span_mut_unchecked(node) = span }
+    }
+
+    #[inline]
+    unsafe fn read_list_slot(&self, slot: ExtraDataId) -> u32 {
+        unsafe { self.extra_data.get_unchecked(slot).optional_node_id }
+    }
+
+    #[inline]
+    unsafe fn write_list_slot(&mut self, slot: ExtraDataId, node: u32) {
+        unsafe { *self.extra_data.get_unchecked_mut(slot) = ExtraDataUnit::from_raw_node_id(node) }
+    }
 }
 
 #[doc(hidden)]
@@ -487,37 +516,5 @@ impl Ast<'_> {
     #[inline]
     fn next_extra_data_id(&self) -> ExtraDataId {
         self.extra_data.next_idx()
-    }
-}
-
-pub const DUMMY_SP: Span = Span { start: 0, end: 0 };
-
-#[repr(C)]
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub struct Span {
-    pub start: u32,
-    pub end: u32,
-}
-
-impl Span {
-    pub fn new(start: u32, end: u32) -> Self {
-        Self { start, end }
-    }
-
-    pub fn is_dummy(self) -> bool {
-        self.start == 0 && self.end == 0
-    }
-}
-
-impl std::fmt::Debug for Span {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}..{}", self.start, self.end)
-    }
-}
-
-impl From<FormalParameterPattern> for BindingPattern {
-    fn from(pattern: FormalParameterPattern) -> Self {
-        // SAFETY: all formal parameter binding variants are also BindingPattern variants.
-        unsafe { Self::from_node_id_unchecked(pattern.node_id()) }
     }
 }

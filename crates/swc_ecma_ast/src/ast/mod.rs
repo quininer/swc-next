@@ -6,6 +6,8 @@
 
 use swc_next_ast_macros::estree;
 
+use super::AstNode;
+
 mod js;
 mod jsx;
 mod ts;
@@ -106,5 +108,12 @@ impl Lang {
     /// Returns whether this language variant enables JSX syntax.
     pub fn is_jsx(self) -> bool {
         matches!(self, Self::Jsx | Self::Tsx)
+    }
+}
+
+impl From<FormalParameterPattern> for BindingPattern {
+    fn from(pattern: FormalParameterPattern) -> Self {
+        // SAFETY: all formal parameter binding variants are also BindingPattern variants.
+        unsafe { Self::from_node_id_unchecked(pattern.node_id()) }
     }
 }

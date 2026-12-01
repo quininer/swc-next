@@ -1,71 +1,6 @@
 use swc_next_allocator::{Allocator, hash_map::HashMap as ArenaHashMap, vec::ArenaVec, wtf8::Wtf8};
 
-macro_rules! define_ast_string {
-    ($name:ident) => {
-        #[repr(C)]
-        #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
-        pub struct $name {
-            pub(crate) start: u32,
-            pub(crate) end: u32,
-        }
-
-        impl $name {
-            pub const EMPTY: Self = Self { start: 0, end: 0 };
-
-            /// Returns a string handle for the given source range.
-            ///
-            /// # Safety
-            ///
-            /// `start <= end <= source.len()` must hold, and both offsets must
-            /// be UTF-8 character boundaries. The handle must only be used with
-            /// an AST whose source is `source`.
-            #[inline]
-            pub unsafe fn from_source_range(source: &str, start: u32, end: u32) -> Self {
-                debug_assert!(source.get(start as usize..end as usize).is_some());
-                Self { start, end }
-            }
-
-            #[inline]
-            pub const fn len(self) -> u32 {
-                debug_assert!(self.end >= self.start);
-                self.end - self.start
-            }
-
-            #[inline]
-            pub const fn is_empty(self) -> bool {
-                self.start == self.end
-            }
-        }
-    };
-}
-
-define_ast_string!(AstUtf8);
-define_ast_string!(AstWtf8);
-
-impl AstUtf8 {
-    #[inline]
-    pub(crate) const fn from_raw(raw: u64) -> Self {
-        Self {
-            start: raw as u32,
-            end: (raw >> 32) as u32,
-        }
-    }
-
-    #[inline]
-    pub(crate) const fn raw(self) -> u64 {
-        self.start as u64 | ((self.end as u64) << 32)
-    }
-}
-
-impl From<AstUtf8> for AstWtf8 {
-    #[inline]
-    fn from(value: AstUtf8) -> Self {
-        Self {
-            start: value.start,
-            end: value.end,
-        }
-    }
-}
+use crate::{AstUtf8, AstWtf8};
 
 pub(crate) struct StringPool<'a> {
     allocator: &'a Allocator,
@@ -147,6 +82,25 @@ impl<'a> StringPool<'a> {
 
     pub(crate) fn extra_bytes(&self) -> &[u8] {
         &self.extra
+    }
+
+    #[cfg(all(feature = "wasm_plugin", target_endian = "little"))]
+    pub(crate) fn replace_extra_bytes(&mut self, bytes: &[u8]) {
+        if let Some(suffix) = bytes.strip_prefix(self.extra.as_slice()) {
+            self.extra.extend_from_slice_copy(suffix);
+        } else {
+            // References previously returned by get_bytes may still be alive.
+            let mut extra = ArenaVec::with_capacity_in(bytes.len(), self.allocator);
+            extra.extend_from_slice_copy(bytes);
+            self.extra = extra;
+            self.dedup.clear();
+        }
+    }
+
+    #[cfg(all(feature = "wasm_plugin", target_endian = "little"))]
+    pub(crate) fn set_plugin_extra(&mut self, bytes: ArenaVec<'a, u8>) {
+        debug_assert!(self.extra.is_empty());
+        self.extra = bytes;
     }
 
     #[cfg(feature = "internal_ffi2")]

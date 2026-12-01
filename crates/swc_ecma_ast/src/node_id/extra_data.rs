@@ -1,11 +1,5 @@
 use crate::*;
 
-swc_next_allocator::define_index_type! {
-    #[repr(transparent)]
-    pub struct ExtraDataId = u32;
-    MAX_INDEX = u32::MAX as usize;
-}
-
 /// One four-byte storage unit in the AST extra-data table.
 ///
 /// Node IDs and optional-node sentinels use one unit. Ranges and strings use

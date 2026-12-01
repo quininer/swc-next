@@ -369,7 +369,7 @@ fn generate_invalidations(field: &AstStructField) -> TokenStream {
     quote!(#(#invalidations)*)
 }
 
-fn generate_property_for_enum(ast: &AstEnum, schema: &Schema) -> TokenStream {
+pub(super) fn generate_property_for_enum(ast: &AstEnum, schema: &Schema) -> TokenStream {
     let name = format_ident!("{}", ast.name);
     let has_contextual_variants = ast.name == "ExportDefaultDeclarationKind";
 
@@ -394,7 +394,7 @@ fn generate_property_for_enum(ast: &AstEnum, schema: &Schema) -> TokenStream {
             }
         };
         let kind_load = has_contextual_variants
-            .then(|| quote!(let kind = unsafe { *ast.nodes.kind_unchecked(self.0) };));
+            .then(|| quote!(let kind = unsafe { ast.node_kind_unchecked(self.0) };));
         is_variant.extend(quote! {
             #[inline]
             pub fn #is_fn_name(self, ast: &Ast<'_>) -> bool {
@@ -418,7 +418,7 @@ fn generate_property_for_enum(ast: &AstEnum, schema: &Schema) -> TokenStream {
         as_variant.extend(quote! {
             #[inline]
             pub fn #as_fn_name(self, ast: &Ast<'_>) -> Option<#variant_type> {
-                let kind = unsafe { *ast.nodes.kind_unchecked(self.0) };
+                let kind = unsafe { ast.node_kind_unchecked(self.0) };
                 if #classified_check {
                     Some(#variant_type(self.0))
                 } else {

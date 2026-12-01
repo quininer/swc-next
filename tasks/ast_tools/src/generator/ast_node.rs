@@ -48,7 +48,7 @@ pub fn ast_node(schema: &Schema) -> RawOutput {
         path: output_path(AST_CRATE_PATH, "ast_node"),
         tokens: quote! {
             #![allow(unused)]
-            use crate::{Ast, GetSpan, SetSpan};
+            use crate::{Ast, GetSpan, SetSpan, Span};
             use crate::{ast::*, node_id::*};
             use crate::node_id::sealed::AstNode as SealedAstNode;
 
@@ -202,7 +202,7 @@ fn generate_flat_data_accessor(ast: &AstEnum) -> TokenStream {
     quote! {
         #[inline]
         pub fn #fn_name(&self, node: #wrapper_ident) -> #data_ident {
-            let kind = unsafe { *self.nodes.kind_unchecked(node.0) };
+            let kind = unsafe { self.node_kind_unchecked(node.0) };
             debug_assert!(kind.#kind_check());
             // SAFETY: Flat `#[ast(repr)]` enums align every data variant discriminant with its
             // payload's `NodeKind`. Typed wrappers guarantee `kind` belongs to this enum.
@@ -273,7 +273,7 @@ fn generate_nested_data_accessor(ast: &AstEnum, schema: &Schema) -> TokenStream 
     quote! {
         #[inline]
         pub fn #fn_name(&self, node: #wrapper_ident) -> #data_ident {
-            match unsafe { *self.nodes.kind_unchecked(node.0) } {
+            match unsafe { self.node_kind_unchecked(node.0) } {
                 #arms
                 // SAFETY: Typed wrappers can only be created by typed AST
                 // constructors, so their node kind belongs to this enum.
@@ -353,16 +353,16 @@ fn generate_node_impls(name: &proc_macro2::Ident) -> TokenStream {
 
         impl GetSpan for #name {
             #[inline]
-            fn span(self, ast: &Ast<'_>) -> crate::Span {
-                unsafe { *ast.nodes.span_unchecked(self.0) }
+            fn span(self, ast: &Ast<'_>) -> Span {
+                unsafe { ast.span_unchecked(self.0) }
             }
         }
 
         impl SetSpan for #name {
             #[inline]
-            fn set_span(self, ast: &mut Ast<'_>, span: crate::Span) {
+            fn set_span(self, ast: &mut Ast<'_>, span: Span) {
                 unsafe {
-                    *ast.nodes.span_mut_unchecked(self.0) = span;
+                    ast.set_span_unchecked(self.0, span);
                 }
             }
         }

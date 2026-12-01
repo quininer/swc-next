@@ -54,6 +54,12 @@ See the [project roadmap](https://github.com/swc-project/swc-next/issues/181) fo
 
 See the [Flattening AST design](https://next.swc.rs/architecture/flat-ast) and other documents.
 
+The Rust API supports trusted Rust Wasm transforms through the `wasm_plugin`
+feature. Plugins use `swc_next_ecma_ast_plugin` to access the AST held by a
+separate Wasm module. The runtime compiles both modules together using a
+shared linear memory. See the
+[runtime Rust docs](crates/swc/src/js/wasm_plugin.rs) for the entry points.
+
 ## Rust API Safety
 
 Node IDs and typed handles are not tied to their owning `Ast`. Handles include `NodeId`, typed node handles such as `Expr`, `SubRange<T>` list ranges, and `AstUtf8` / `AstWtf8` string handles. Using them with the wrong AST or after invalidation can cause undefined behavior.
